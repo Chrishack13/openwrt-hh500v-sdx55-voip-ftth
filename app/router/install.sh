@@ -30,8 +30,8 @@ done
 echo "== 4. App user"
 if [ "$(uci -q get rpcd.myhome.username)" != myhome ] || [ "$1" = "--new-password" ]; then
 	while :; do
-		printf 'Choose a password for the app (10+ characters): '; stty -echo; read -r p1; stty echo; echo
-		printf 'Repeat it: '; stty -echo; read -r p2; stty echo; echo
+		printf 'Choose a password for the app (10+ characters): '; read -r -s p1; echo
+		printf 'Repeat it: '; read -r -s p2; echo
 		[ "$p1" = "$p2" ] && [ ${#p1} -ge 10 ] && break
 		echo 'Passwords differ or are too short, try again.'
 	done
