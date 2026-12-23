@@ -1,0 +1,12 @@
+# Never commit private firmware dumps, credentials, or local backups
+*.bin
+*.itb
+*.ko
+*.apk
+*.key
+*.conf.local
+*_askpass*
+stock_dump/
+vodafone-h268q-backup/
+.DS_Store
+Thumbs.db

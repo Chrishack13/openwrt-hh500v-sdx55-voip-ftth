@@ -1,0 +1,20 @@
+# Tuned SQM CAKE (/etc/config/sqm) for Vodafone Greece FTTH 300/150 Mbps PPPoE
+# Adjust download/upload to ~95% of your measured line speed and set firewall flow_offloading='0'.
+
+config queue 'eth1'
+	option enabled '1'
+	option interface 'pppoe-wan'
+	option download '292000'
+	option upload '136000'
+	option qdisc 'cake'
+	option script 'piece_of_cake.qos'
+	option linklayer 'ethernet'
+	option overhead '44'
+	option qdisc_advanced '1'
+	option squash_dscp '1'
+	option squash_ingress '1'
+	option ingress_ecn 'ECN'
+	option egress_ecn 'NOECN'
+	option qdisc_really_really_advanced '1'
+	option iqdisc_opts 'nat dual-dsthost ingress'
+	option eqdisc_opts 'nat dual-srchost'

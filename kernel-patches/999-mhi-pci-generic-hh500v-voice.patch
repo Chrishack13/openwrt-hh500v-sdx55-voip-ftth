@@ -1,0 +1,69 @@
+From: HH500V Voice Driver Project
+Subject: [PATCH] bus: mhi: host: pci_generic: add TCL LINKHUB HH500V SDX55 profile with IP_SW0, IPCR, QMI, DUN
+
+The TCL LINKHUB HH500V (Vodafone GigaCube B157) uses a Qualcomm SDX55
+modem (PCI 17cb:0306, subsystem 17cb:010c) whose RJ11 FXS/SLIC port is
+wired directly to the SDX55 baseband. Stock firmware (QSDK spf11.2,
+HH500V_VDFGR_V2.0.0B20) communicates with the modem's internal Linux OS
+and SIP/SLIC stack over MHI IP_SW0 (channels 46/47 -> mhi_swip0) and
+IPCR (channels 20/21 -> qrtr-mhi) plus QMI (14/15) and DUN (32/33).
+
+Upstream pci_generic.c matches 17cb:0306 / 17cb:010c to foxconn-sdx55,
+which omits IP_SW0, IPCR, and QMI. This patch routes 17cb:0306 /
+17cb:010c to a dedicated mhi_tcl_hh500v_info profile exposing all
+channels required for both 5G WWAN and RJ11 SIP/VoIP bridging.
+---
+--- a/drivers/bus/mhi/host/pci_generic.c
++++ b/drivers/bus/mhi/host/pci_generic.c
+@@ -265,6 +265,24 @@
+ 	MHI_CHANNEL_CONFIG_DL_AUTOQUEUE(21, "IPCR", 8, 0),
+ 	MHI_CHANNEL_CONFIG_UL(34, "FIREHOSE", 32, 0),
+ 	MHI_CHANNEL_CONFIG_DL(35, "FIREHOSE", 32, 0),
+ 	MHI_CHANNEL_CONFIG_UL_FP(46, "IP_SW0", 64, 1),
+ 	MHI_CHANNEL_CONFIG_DL_FP(47, "IP_SW0", 64, 1),
+ 	MHI_CHANNEL_CONFIG_HW_UL(100, "IP_HW0", 128, 2),
+ 	MHI_CHANNEL_CONFIG_HW_DL(101, "IP_HW0", 128, 3),
+ };
+ 
++static const struct mhi_channel_config mhi_tcl_hh500v_channels[] = {
++	MHI_CHANNEL_CONFIG_UL(4, "DIAG", 16, 0),
++	MHI_CHANNEL_CONFIG_DL(5, "DIAG", 16, 0),
++	MHI_CHANNEL_CONFIG_UL(12, "MBIM", 4, 0),
++	MHI_CHANNEL_CONFIG_DL(13, "MBIM", 4, 0),
++	MHI_CHANNEL_CONFIG_UL(14, "QMI", 4, 0),
++	MHI_CHANNEL_CONFIG_DL(15, "QMI", 4, 0),
++	MHI_CHANNEL_CONFIG_UL(20, "IPCR", 8, 0),
++	MHI_CHANNEL_CONFIG_DL_AUTOQUEUE(21, "IPCR", 8, 0),
++	MHI_CHANNEL_CONFIG_UL(32, "DUN", 32, 0),
++	MHI_CHANNEL_CONFIG_DL(33, "DUN", 32, 0),
++	MHI_CHANNEL_CONFIG_UL_FP(46, "IP_SW0", 64, 1),
++	MHI_CHANNEL_CONFIG_DL_FP(47, "IP_SW0", 64, 1),
++	MHI_CHANNEL_CONFIG_HW_UL(100, "IP_HW0", 128, 2),
++	MHI_CHANNEL_CONFIG_HW_DL(101, "IP_HW0", 128, 3),
++};
++
++static struct mhi_controller_config modem_tcl_hh500v_config = {
++	.max_channels = 128,
++	.timeout_ms = 8000,
++	.num_channels = ARRAY_SIZE(mhi_tcl_hh500v_channels),
++	.ch_cfg = mhi_tcl_hh500v_channels,
++	.num_events = ARRAY_SIZE(modem_qcom_v1_mhi_events),
++	.event_cfg = modem_qcom_v1_mhi_events,
++};
++
++static const struct mhi_pci_dev_info mhi_tcl_hh500v_info = {
++	.name = "tcl-hh500v-sdx55",
++	.fw = "qcom/sdx55m/sbl1.mbn",
++	.edl = "qcom/sdx55m/edl.mbn",
++	.config = &modem_tcl_hh500v_config,
++	.bar_num = MHI_PCI_DEFAULT_BAR_NUM,
++	.dma_data_width = 32,
++	.mru_default = 32768,
++	.sideband_wake = true,
++};
++
+@@ -680,7 +718,7 @@
+-	{ PCI_DEVICE_SUB(PCI_VENDOR_ID_QCOM, 0x0306, PCI_VENDOR_ID_QCOM, 0x010c),
+-		.driver_data = (kernel_ulong_t) &mhi_foxconn_sdx55_info },
++	{ PCI_DEVICE_SUB(PCI_VENDOR_ID_QCOM, 0x0306, PCI_VENDOR_ID_QCOM, 0x010c),
++		.driver_data = (kernel_ulong_t) &mhi_tcl_hh500v_info },

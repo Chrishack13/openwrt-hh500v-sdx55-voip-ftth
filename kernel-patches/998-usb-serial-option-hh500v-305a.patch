@@ -1,0 +1,22 @@
+From: HH500V Voice Driver Project
+Subject: [PATCH] USB: serial: option: add GosunCn GM800 / TCL HH500V SDX55 (305a:1421)
+
+Bind only the AT and Modem serial interfaces (If#1 and If#2) of USB
+305a:1421 (QCOM SDXPRAIRIE-MTP inside TCL LINKHUB HH500V), reserving
+If#0 (DIAG), If#3 (RmNet/QMI), and If#4 (ADB) so option never collides
+with RmNet or stalls the USB device.
+---
+--- a/drivers/usb/serial/option.c
++++ b/drivers/usb/serial/option.c
+@@ -580,6 +580,10 @@
++#define GOSUNCN_VENDOR_ID			0x305a
++#define GOSUNCN_PRODUCT_GM800_1402		0x1402
++#define GOSUNCN_PRODUCT_GM800_1403		0x1403
++#define GOSUNCN_PRODUCT_GM800_1421		0x1421
++
+@@ -2200,6 +2204,13 @@
++	{ USB_DEVICE_AND_INTERFACE_INFO(GOSUNCN_VENDOR_ID, GOSUNCN_PRODUCT_GM800_1421, 0xff, 0x00, 0x00) },
++	{ USB_DEVICE(GOSUNCN_VENDOR_ID, GOSUNCN_PRODUCT_GM800_1402),
++	  .driver_info = RSVD(0) | RSVD(3) | RSVD(4) },
++	{ USB_DEVICE(GOSUNCN_VENDOR_ID, GOSUNCN_PRODUCT_GM800_1403),
++	  .driver_info = RSVD(0) | RSVD(3) | RSVD(4) },
