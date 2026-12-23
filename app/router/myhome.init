@@ -1,0 +1,26 @@
+#!/bin/sh /etc/rc.common
+# Re-applies the list of blocked devices in an own nftables table (survives fw4 reloads).
+
+START=95
+
+apply() {
+	local macs
+	macs=$(grep -oE '([0-9a-f]{2}:){5}[0-9a-f]{2}' /etc/myhome/blocked.json 2>/dev/null | tr '\n' ',' | sed 's/,$//')
+
+	{
+		echo 'table inet myhome'
+		echo 'delete table inet myhome'
+		if [ -n "$macs" ]; then
+			echo 'table inet myhome {'
+			echo '	chain forward {'
+			echo '		type filter hook forward priority -10; policy accept;'
+			echo "		ether saddr { $macs } counter drop"
+			echo '	}'
+			echo '}'
+		fi
+	} | nft -f -
+}
+
+start() { apply; }
+reload() { apply; }
+stop() { nft delete table inet myhome 2>/dev/null; return 0; }

@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'">
+<meta name="theme-color" content="#101418">
+<title>MyHome</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+	<h1>MyHome</h1>
+	<span id="conn" class="pill">…</span>
+</header>
+
+<main>
+	<section id="login" hidden>
+		<form id="login-form" class="card">
+			<h2>Σύνδεση στο router</h2>
+			<label class="native-only">Διεύθυνση στο σπίτι <input id="host-lan" value="192.168.1.1" autocomplete="off"></label>
+			<label class="native-only">Διεύθυνση από μακριά (VPN) <input id="host-vpn" value="10.77.0.1" autocomplete="off"></label>
+			<label>Χρήστης <input id="user" value="myhome" autocomplete="username"></label>
+			<label>Κωδικός <input id="pass" type="password" autocomplete="current-password" required></label>
+			<label class="check"><input id="remember" type="checkbox" checked> Να με θυμάσαι</label>
+			<button type="submit" class="primary">Σύνδεση</button>
+			<p id="login-error" class="error" role="alert"></p>
+		</form>
+	</section>
+
+	<section id="tab-home" class="tab" hidden>
+		<div class="card">
+			<div class="speed">
+				<div><span class="key down"></span>Λήψη<strong id="rx-now">–</strong></div>
+				<div><span class="key up"></span>Αποστολή<strong id="tx-now">–</strong></div>
+			</div>
+			<div id="chart-live" class="chart"></div>
+		</div>
+		<div id="health" class="tiles"></div>
+		<div class="card"><h2>Υπηρεσίες</h2><ul id="services" class="rows"></ul></div>
+	</section>
+
+	<section id="tab-devices" class="tab" hidden>
+		<div class="card"><h2 id="dev-title">Συσκευές</h2><ul id="devices" class="rows"></ul></div>
+	</section>
+
+	<section id="tab-history" class="tab" hidden>
+		<div class="card">
+			<h2>Κίνηση γραμμής (Mbps)</h2>
+			<div class="legend"><span><span class="key down"></span>Λήψη</span><span><span class="key up"></span>Αποστολή</span></div>
+			<div id="chart-traffic" class="chart"></div>
+		</div>
+		<div class="card"><h2>Καθυστέρηση (ms)</h2><div id="chart-ping" class="chart"></div></div>
+		<div class="card"><h2>Θερμοκρασία (°C)</h2><div id="chart-temp" class="chart"></div></div>
+		<details class="card"><summary>Πίνακας τιμών (ανά 15 λεπτά)</summary><div id="table"></div></details>
+	</section>
+
+	<section id="tab-control" class="tab" hidden>
+		<div class="card">
+			<h2>Έλεγχος</h2>
+			<button data-ping>Δοκιμή σύνδεσης (ping)</button>
+			<p id="ping-result" role="status"></p>
+			<button data-action="adblock_update" data-confirm="Να ανανεωθούν οι λίστες διαφημίσεων;">Ανανέωση adblock</button>
+			<button data-action="wifi_restart" data-confirm="Το Wi-Fi θα κοπεί για λίγα δευτερόλεπτα. Συνέχεια;">Επανεκκίνηση Wi-Fi</button>
+			<button data-action="wan_reconnect" data-confirm="Το internet θα κοπεί για λίγο. Αν είσαι μακριά, θα χαθεί προσωρινά και η σύνδεση με το σπίτι (ίσως αλλάξει η IP). Συνέχεια;">Επανασύνδεση internet</button>
+			<button class="danger" data-action="reboot" data-confirm="Να γίνει επανεκκίνηση του router; Θα λείψει περίπου 2 λεπτά.">Επανεκκίνηση router</button>
+			<button id="logout">Αποσύνδεση και διαγραφή κωδικού</button>
+		</div>
+		<div class="card"><h2>Συναγερμός</h2><p class="muted">Θα προστεθεί σε επόμενη έκδοση.</p></div>
+	</section>
+</main>
+
+<nav hidden>
+	<button data-tab="home" aria-current="page">Σπίτι</button>
+	<button data-tab="devices">Συσκευές</button>
+	<button data-tab="history">24 ώρες</button>
+	<button data-tab="control">Έλεγχος</button>
+</nav>
+<div id="tooltip" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>

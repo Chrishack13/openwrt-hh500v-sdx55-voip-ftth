@@ -1,0 +1,15 @@
+{
+	"myhome": {
+		"description": "MyHome mobile app",
+		"read": {
+			"ubus": {
+				"myhome": [ "live", "status", "devices", "history", "ping" ]
+			}
+		},
+		"write": {
+			"ubus": {
+				"myhome": [ "block", "rename", "action" ]
+			}
+		}
+	}
+}

@@ -10,3 +10,5 @@ stock_dump/
 vodafone-h268q-backup/
 .DS_Store
 Thumbs.db
+# MyHome app build output
+app/android/out/
