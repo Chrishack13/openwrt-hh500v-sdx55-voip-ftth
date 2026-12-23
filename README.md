@@ -294,3 +294,7 @@ All services verified running concurrently with **46.5 MB free flash** and **571
 
 ### Disclaimer & Privacy
 All firmware analysis was performed on user-owned hardware. No proprietary TCL, Qualcomm, or Vodafone firmware binaries or private credentials are included in this repository. All IP addresses, MACs, phone numbers, SSIDs, and credentials in configuration templates are sanitized placeholders.
+## Companion app
+
+Day-to-day monitoring and remote control of this router (web dashboard + Android app) lives in a
+separate, private repository: [gigacube-myhome](https://github.com/Chrishack13/gigacube-myhome).
