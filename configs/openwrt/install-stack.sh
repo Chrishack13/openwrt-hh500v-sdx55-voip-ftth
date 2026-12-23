@@ -77,4 +77,9 @@ EOF
 /etc/init.d/adblock-fast start
 /etc/init.d/banip reload
 
+# LuCI theme (official feed): sidebar/top bar, dark mode, menu search
+apk add luci-theme-footstrap
+uci set luci.main.mediaurlbase='/luci-static/footstrap'
+uci commit luci
+
 echo "OpenWrt production stack installed and running!"
