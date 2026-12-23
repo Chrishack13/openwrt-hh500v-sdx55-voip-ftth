@@ -21,9 +21,10 @@ cp myhome.uc /usr/share/rpcd/ucode/myhome.uc
 cp acl.json /usr/share/rpcd/acl.d/myhome.json
 cp collect.sh /usr/libexec/myhome-collect
 cp myhome.init /etc/init.d/myhome
-chmod 755 /usr/libexec/myhome-collect /etc/init.d/myhome
+cp speedtest.sh /usr/libexec/myhome-speedtest
+chmod 755 /usr/libexec/myhome-collect /usr/libexec/myhome-speedtest /etc/init.d/myhome
 cp ../web/index.html ../web/app.js ../web/style.css /www/myhome/
-for f in /usr/share/rpcd/ucode/myhome.uc /usr/share/rpcd/acl.d/myhome.json /usr/libexec/myhome-collect /etc/init.d/myhome /www/myhome/ /etc/myhome/ /etc/uhttpd.crt /etc/uhttpd.key; do
+for f in /usr/libexec/myhome-speedtest /usr/share/rpcd/ucode/myhome.uc /usr/share/rpcd/acl.d/myhome.json /usr/libexec/myhome-collect /etc/init.d/myhome /www/myhome/ /etc/myhome/ /etc/uhttpd.crt /etc/uhttpd.key; do
 	grep -qxF "$f" /etc/sysupgrade.conf 2>/dev/null || echo "$f" >> /etc/sysupgrade.conf
 done
 

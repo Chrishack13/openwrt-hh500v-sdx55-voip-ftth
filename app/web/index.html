@@ -30,6 +30,18 @@
 
 	<section id="tab-home" class="tab" hidden>
 		<div class="card">
+			<h2>Speed test</h2>
+			<div class="speed">
+				<div>Λήψη<strong id="st-down">–</strong></div>
+				<div>Αποστολή<strong id="st-up">–</strong></div>
+			</div>
+			<p id="st-info" class="muted" role="status"></p>
+			<button id="st-start" class="primary">Μέτρηση τώρα</button>
+			<label class="check"><input id="st-hourly" type="checkbox"> Αυτόματα κάθε ώρα (περίπου 12 GB την ημέρα)</label>
+			<details><summary>Προηγούμενες μετρήσεις</summary><div id="st-history"></div></details>
+		</div>
+		<div class="card">
+			<h2>Κίνηση αυτή τη στιγμή</h2>
 			<div class="speed">
 				<div><span class="key down"></span>Λήψη<strong id="rx-now">–</strong></div>
 				<div><span class="key up"></span>Αποστολή<strong id="tx-now">–</strong></div>

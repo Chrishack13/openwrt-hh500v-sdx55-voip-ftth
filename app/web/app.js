@@ -170,6 +170,25 @@ async function refreshLive() {
 	prevLive = l;
 }
 
+async function refreshSpeed() {
+	const s = await call('speed');
+	const r = s.result;
+	const running = r && r.state === 'running' && Date.now() / 1000 - r.time < 120;
+	$('#st-start').disabled = running;
+	$('#st-start').textContent = running ? 'Μέτρηση σε εξέλιξη…' : 'Μέτρηση τώρα';
+	$('#st-hourly').checked = s.hourly;
+	const last = s.history[s.history.length - 1];
+	$('#st-down').textContent = last ? mbps(last[1]) + ' Mbps' : '–';
+	$('#st-up').textContent = last ? mbps(last[2]) + ' Mbps' : '–';
+	const when = t => new Date(t * 1000).toLocaleString('el-GR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+	$('#st-info').textContent = running ? 'Διαρκεί περίπου 25 δευτερόλεπτα.'
+		: last ? `Τελευταία: ${when(last[0])}, ping ${last[3] >= 0 ? last[3].toFixed(0) : '–'} ms` : 'Δεν έχει γίνει ακόμα μέτρηση.';
+	$('#st-history').replaceChildren(el('table', {},
+		el('tr', {}, ...['Πότε', 'Λήψη', 'Αποστολή'].map(h => el('th', { textContent: h }))),
+		...s.history.slice().reverse().map(x => el('tr', {},
+			...[when(x[0]), mbps(x[1]), mbps(x[2])].map(v => el('td', { textContent: v }))))));
+}
+
 function tile(label, value) {
 	return el('div', { className: 'tile' }, label, el('strong', { textContent: value }));
 }
@@ -283,6 +302,7 @@ async function loop() {
 				if (tab === 'home') {
 					await refreshLive();
 					if (tick % 5 === 0) await refreshStatus();
+					if (tick % 2 === 0) await refreshSpeed();
 				} else if (tab === 'devices' && tick % 5 === 0) {
 					await refreshDevices();
 				} else if (tab === 'history' && tick % 30 === 0) {
@@ -361,11 +381,19 @@ $('[data-ping]').addEventListener('click', async () => {
 	$('#ping-result').textContent = r ? `Μέσος όρος ${r.avg_ms ?? '–'} ms, απώλειες ${r.loss}%` : '';
 });
 
+$('#st-start').addEventListener('click', async () => {
+	$('#st-start').disabled = true;
+	await act(() => call('speed_start'));
+});
+
+$('#st-hourly').addEventListener('change', ev => act(() => call('speed_hourly', { enabled: ev.target.checked })));
+
 $('#logout').addEventListener('click', () => logout(true));
 
 /* ---------- demo data (index.html?demo), used for testing without a router ---------- */
 
 let demoRx = 0, demoTx = 0;
+const demoSpeed = { state: 'done', time: 0 };
 function demoCall(method, args) {
 	const now = Math.floor(Date.now() / 1000);
 	if (method === 'login') return {};
@@ -393,6 +421,10 @@ function demoCall(method, args) {
 			return [now - (239 - i) * 60, r, t, 7 + Math.random() * 6, 64 + Math.sin(i / 30) * 4, 570000];
 		}) };
 	}
+	if (method === 'speed') return {
+		result: demoSpeed, hourly: false,
+		history: [[now - 3600, 287.4, 139.2, 7.1], [now - 60, 291.0, 140.5, 6.8]]
+	};
 	if (method === 'ping') return { loss: 0, avg_ms: 7.4 };
 	return { ok: true };
 }

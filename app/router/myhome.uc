@@ -187,6 +187,10 @@ function devices() {
 	return values(map);
 }
 
+function hourly_enabled() {
+	return index(readfile('/etc/crontabs/root') ?? '', 'myhome-speedtest') >= 0;
+}
+
 function apply_blocks() {
 	return system(['/etc/init.d/myhome', 'reload']) == 0;
 }
@@ -237,6 +241,37 @@ const methods = {
 					push(rows, map(f, v => +v));
 			}
 			return { columns: ['time', 'rx', 'tx', 'ping_ms', 'temp', 'mem_available_kb'], rows: rows };
+		}
+	},
+
+	speed: {
+		call: function() {
+			let rows = [];
+			for (let line in split(readfile('/tmp/myhome-speed-history') ?? '', '\n')) {
+				let f = split(line, ' ');
+				if (length(f) == 4)
+					push(rows, map(f, v => +v));
+			}
+			return { result: load_json('/tmp/myhome-speed.json', null), history: rows, hourly: hourly_enabled() };
+		}
+	},
+
+	speed_start: {
+		call: function() {
+			return { ok: system('/usr/libexec/myhome-speedtest >/dev/null 2>&1 &') == 0 };
+		}
+	},
+
+	speed_hourly: {
+		args: { enabled: true },
+		call: function(req) {
+			// fixed lines only, nothing from the request reaches the shell
+			let cmd = "sed -i '/myhome-speedtest/d' /etc/crontabs/root";
+			if (req.args.enabled)
+				cmd += " && echo '17 * * * * /usr/libexec/myhome-speedtest' >> /etc/crontabs/root";
+			let ok = system(cmd) == 0;
+			system('/etc/init.d/cron restart >/dev/null 2>&1');
+			return { ok: ok };
 		}
 	},
 

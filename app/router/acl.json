@@ -3,12 +3,12 @@
 		"description": "MyHome mobile app",
 		"read": {
 			"ubus": {
-				"myhome": [ "live", "status", "devices", "history", "ping" ]
+				"myhome": [ "live", "status", "devices", "history", "ping", "speed" ]
 			}
 		},
 		"write": {
 			"ubus": {
-				"myhome": [ "block", "rename", "action" ]
+				"myhome": [ "block", "rename", "action", "speed_start", "speed_hourly" ]
 			}
 		}
 	}
