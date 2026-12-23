@@ -77,7 +77,7 @@ flowchart LR
         CTL["hh500v-voip-ctl<br/>(USB option If#1/#2 + AT init)"]
         AST["Asterisk 23.2.2 PJSIP<br/>0.0.0.0:5060<br/>hh500v_fxs <-> vodafone_trunk"]
         DNS["dnsmasq + adblock-fast (239k)<br/>DoH (1.1.1.1 / 8.8.8.8)<br/>/ngn.hol.net/ -> 62.38.86.50"]
-        WAN835["wan.835 (PPPoE Dual-Stack)<br/>+ SQM CAKE 292/136 Mbps<br/>+ banIP"]
+        WAN835["wan.835 (PPPoE Dual-Stack)<br/>+ SQM CAKE 310/142 Mbps<br/>+ banIP"]
         WAN837["wan.837 (VoIP VLAN 837)<br/>802.1p Pri 5 + DHCP Opt 121<br/>13 ISP static routes"]
         WIFI["Wi-Fi 6 AX3600 (4x4)<br/>+ 1 GbE LAN"]
 
@@ -179,7 +179,7 @@ To: <sip:ngn.hol.net>;tag=aprqngfrt-b58ios2000020
 
 ![Vodafone FTTH Speedtest over HH500V Wi-Fi before SQM CAKE](docs/assets/speedtest-wifi5-baseline.png)
 
-*Baseline Wi-Fi speedtest over HH500V (`307.48 Mbps Down / 143.32 Mbps Up / 7 ms idle ping`) — notice the `120 ms` download / `38 ms` upload loaded ping (bufferbloat) that motivated enabling **SQM CAKE (`292 / 136 Mbps`, overhead `44`, `dual-dsthost` / `dual-srchost`)**.*
+*Baseline Wi-Fi speedtest over HH500V (`307.48 Mbps Down / 143.32 Mbps Up / 7 ms idle ping`) — notice the `120 ms` download / `38 ms` upload loaded ping (bufferbloat) that motivated enabling **SQM CAKE (initially `292 / 136 Mbps`, now `310 / 142 Mbps`, overhead `44`, `dual-dsthost` / `dual-srchost`)**.*
 
 ---
 
@@ -208,7 +208,7 @@ All services verified running concurrently with **46.5 MB free flash** and **571
 
 - **Ad Blocking (`adblock-fast`):** Hagezi Pro list — **239,320 domains blocked** via `dnsmasq.servers` (verified `NXDOMAIN` on ad domains while keeping `ngn.hol.net` intact).
 - **Encrypted DNS (`https-dns-proxy`):** Cloudflare & Google DNS-over-HTTPS with forced LAN port 53/853 interception.
-- **Anti-Bufferbloat (`sqm-scripts` + `kmod-sched-cake`):** `piece_of_cake.qos` on `pppoe-wan` (`292 / 136 Mbps`, `overhead 44`, `nat dual-dsthost ingress` / `nat dual-srchost`).
+- **Anti-Bufferbloat (`sqm-scripts` + `kmod-sched-cake`):** `piece_of_cake.qos` on `pppoe-wan` (`310 / 142 Mbps`, `overhead 44`, `nat dual-dsthost ingress` / `nat dual-srchost`).
 - **Multi-Core IRQ Scaling (`irqbalance`):** Spreads Wi-Fi 6 + Ethernet + PPPoE interrupts across all 4 IPQ8072A cores.
 - **Threat Firewall (`banIP 2.0`):** Automated `nftables` blocking on `pppoe-wan` (`wan` + `wan_6` only, isolated from `voip_wan`) using `firehol1`, `threat`, `debl`, `turris`, `cinsscore`.
 - **Observability (`luci-app-statistics` + `nlbwmon`):** Live graphs for all **12 hardware thermal sensors** (4 CPU cores, NSS, Wi-Fi radios), CPU, RAM, Conntrack, Wi-Fi bitrates/SNR, Interface throughput, ICMP latency, plus per-client GB traffic accounting.

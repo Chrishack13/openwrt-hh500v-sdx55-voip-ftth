@@ -12,11 +12,11 @@ Baseline Wi-Fi speedtests on the 300/150 Mbps Vodafone FTTH line measured:
 - **Loaded Ping (Bufferbloat):** `120 ms` download / `38 ms` upload
 
 Enabling **CAKE (`piece_of_cake.qos`)** on `pppoe-wan` (with `flow_offloading=0` so CAKE inspects all packets):
-- **Download:** `292000` kbit (~95% of line rate)
-- **Upload:** `136000` kbit (~95% of line rate)
+- **Download:** `310000` kbit
+- **Upload:** `142000` kbit
 - **Link Layer Adaptation:** `ethernet`, `overhead='44'` (Ethernet + 802.1Q VLAN 835 + PPPoE + GPON)
 - **Per-Host Fairness:** `iqdisc_opts='nat dual-dsthost ingress'`, `eqdisc_opts='nat dual-srchost'`
-- **Result:** Keeps throughput ~290/135 Mbps while eliminating loaded latency spikes across gaming, video calls, and VoIP.
+- **Result (2026-12-23, over Wi-Fi 5):** ~285 Mbps down / ~139 Mbps up with average loaded ping mostly 7-28 ms. With SQM disabled: ~317 / 138-153 Mbps, but loaded download ping rose to 107-265 ms.
 
 ---
 
@@ -69,3 +69,13 @@ To enable a free unlimited On/Off VPN (e.g., **Proton VPN Free**):
 Because this setup runs on an OpenWrt **SNAPSHOT** kernel (`6.18.68`) with a patched `/lib/modules/6.18.68/mhi_pci_generic.ko`:
 1. **Never run blind `apk upgrade` on `kmod-mhi-pci-generic`** (or re-run `scripts/patch-mhi-ko.sh` immediately afterward).
 2. Install any additional `kmod-*` packages shortly after flashing, before the upstream SNAPSHOT kernel hash advances.
+
+---
+
+## 7. Tuning Notes (2026-12-23)
+
+- **UI:** `luci-theme-footstrap` from the official feed is the active LuCI theme. Revert with `uci set luci.main.mediaurlbase='/luci-static/bootstrap'; uci commit luci`.
+- **2.4 GHz:** channel fixed to `11` (auto had picked `13`, which some clients cannot see).
+- **Packet steering:** tested, no measurable gain at 300 Mbps, left at default.
+- **LAN port behind a powerline adapter:** negotiates 100 Mbps because the adapter only advertises 10/100. This is a hardware limit, not a router setting.
+- **banIP and port scans:** `ban_logterm` includes `Exit before auth from`, so a bare TCP probe of port 22 from a LAN host adds that host to the local blocklist.
