@@ -81,6 +81,7 @@ set_vodafone() {
   local pass="$1"
   local proxy="${2:-sbcplo3a.ngn.hol.net}"
   local user="$3"
+  user="${user#sip:}"; user="${user%%@*}"
   local domain="${4:-ngn.hol.net}"
   if [ -z "$pass" ] || [ -z "$user" ]; then
     echo "Usage: hh500v-voip-ctl set-vodafone '<SIP_PASSWORD>' [outbound_proxy] '<LANDLINE_NUMBER>' [domain]"
@@ -103,7 +104,7 @@ expiration=3600
 [vodafone_auth]
 type=auth
 auth_type=userpass
-username=sip:${user}@${domain}
+username=${user}
 password=${pass}
 
 [vodafone_trunk]

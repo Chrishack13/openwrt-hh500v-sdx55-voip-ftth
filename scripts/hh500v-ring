@@ -1,0 +1,31 @@
+#!/bin/sh
+# Live control of how incoming calls ring the HH500V phone port.
+ast() { asterisk -rx "$1"; }
+num() { case "$1" in ''|*[!0-9]*) echo "Not a number: '$1'" >&2; exit 1;; esac; }
+phone() { case "${1#+}" in ''|*[!0-9]*) echo "Not a phone number: '$1'" >&2; exit 1;; esac; }
+usage() {
+  cat <<USAGE
+Usage: hh500v-ring <command>
+  show                 current settings and blocked numbers
+  mode normal          one continuous ring request (default)
+  mode pattern         software cadence: ring ON s, pause OFF s, repeat
+  total <seconds>      how long a call rings (default 60)
+  cadence <on> <off>   seconds for pattern mode (default 3 3)
+  dnd on|off           do not disturb (callers get busy)
+  block <number>       reject a caller
+  unblock <number>
+  test                 ring the phone now with these settings
+USAGE
+  exit 1
+}
+case "$1" in
+  show) ast "database show ring"; ast "database show block" ;;
+  mode) case "$2" in normal|pattern) ast "database put ring mode $2" ;; *) usage ;; esac ;;
+  total) num "$2"; ast "database put ring total $2" ;;
+  cadence) num "$2"; num "$3"; ast "database put ring on $2"; ast "database put ring off $3" ;;
+  dnd) case "$2" in on) ast "database put ring dnd 1" ;; off) ast "database put ring dnd 0" ;; *) usage ;; esac ;;
+  block) phone "$2"; ast "database put block $2 1" ;;
+  unblock) phone "$2"; ast "database del block $2" ;;
+  test) ast "channel originate Local/s@hh500v-ring application Wait 5" ;;
+  *) usage ;;
+esac
