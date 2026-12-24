@@ -1,0 +1,8 @@
+#!/bin/sh
+# Restart the voice bridge if the phone port has dropped its SIP registration
+# (seen after disconnecting/reconnecting the phone cable). Without this, the
+# landline silently stops accepting calls until someone restarts it by hand.
+if ! asterisk -rx "pjsip show contacts" 2>/dev/null | grep -q "^  Contact:  hh500v_fxs/"; then
+  logger -t hh500v-voip-watchdog "hh500v_fxs not registered, restarting voice bridge"
+  /etc/init.d/hh500v-voip restart
+fi

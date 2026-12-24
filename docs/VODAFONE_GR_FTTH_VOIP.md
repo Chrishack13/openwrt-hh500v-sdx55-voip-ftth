@@ -70,3 +70,29 @@ Under **Greek EETT Terminal Equipment Freedom regulations**, Vodafone Greece is 
    hh500v-voip-ctl set-vodafone '<SIP_PASSWORD>' 'sbcplo3a.ngn.hol.net' '<YOUR_LANDLINE>'
    hh500v-voip-ctl status
    ```
+## Known issue: FXS port stops ringing / stops registering
+
+The SDX55's embedded FXS SIP stack can get into a bad state: it answers
+incoming INVITEs with "100 Trying" and never progresses (no ring, no
+answer), or drops its registration with Asterisk entirely (new calls then
+fail immediately with "No route to endpoint"). We saw this happen after
+rapid repeated test calls and after unplugging/replugging the RJ11 phone
+cable.
+
+Recovery confirmed working: `AT+CFUN=1,1` over the AT port resets the
+SDX55 baseband (this unit carries no SIM and does no cellular data, so
+the reset does not touch the FTTH internet connection), then
+`/etc/init.d/hh500v-voip restart` re-registers the FXS endpoint.
+
+`scripts/hh500v-voip-watchdog` (installed at
+`/usr/libexec/hh500v-voip-watchdog`, cron every 3 min) detects a missing
+`hh500v_fxs` SIP contact and restarts the voice bridge automatically, so a
+dropped registration self-heals without a reboot. It does NOT run the
+AT+CFUN reset (too intrusive for an unattended job) - if restarting the
+voice bridge doesn't bring the registration back, the AT+CFUN reset above
+still has to be done by hand.
+
+Still unresolved: even with a healthy registration, the phone port does
+not reliably ring more than once per call attempt. Needs more
+investigation into the SDX55's FXS ring/CID timing before this can be
+called fixed.
