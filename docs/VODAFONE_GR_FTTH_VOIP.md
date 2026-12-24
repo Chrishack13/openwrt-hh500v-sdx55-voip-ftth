@@ -96,3 +96,28 @@ Still unresolved: even with a healthy registration, the phone port does
 not reliably ring more than once per call attempt. Needs more
 investigation into the SDX55's FXS ring/CID timing before this can be
 called fixed.
+
+## Trunk stops registering: check DNS first
+
+Vodafone's SBC name (`sbcplo3a.ngn.hol.net`) only resolves to its private
+10.x address through Vodafone's own DNS servers (the dnsmasq rule
+`server=/ngn.hol.net/<vodafone dns>`). If `ngn.hol.net` is ever added to
+adblock-fast's `allowed_domain`, adblock-fast writes
+`server=/ngn.hol.net/#` into its servers file, which sends the lookup to the
+public resolver instead. The name then resolves to a public address, the
+REGISTER leaves through the internet instead of VLAN 837 and Vodafone never
+answers (Asterisk logs "No response received" until it gives up with
+"Maximum retries reached"). Do not put `ngn.hol.net` in `allowed_domain`.
+Check with: `nslookup sbcplo3a.ngn.hol.net 127.0.0.1` (expect 10.13.36.134).
+
+## Modem set commands rejected after boot or reset
+
+Right after a boot or `AT+CFUN=1,1` the modem answers plain `ERROR` to
+`AT+ZCIDMODE`, `AT+ZSIPSRV`, `AT+ZSIPACC` and `AT+ZVOICETYPE` until its
+voice stack is ready. `hh500v-voip-ctl init` now retries each of them
+(up to 20 times, 3 s apart) until the modem answers OK. A reset can also
+leave the USB device failing with `can't set config #1, error -71`;
+unbinding and rebinding the xhci controller
+(`echo xhci-hcd.2.auto > /sys/bus/platform/drivers/xhci-hcd/unbind`, then
+`bind`) brings it back. Once a reset made the whole router reboot, so avoid
+`AT+CFUN=1,1` unless nothing else works.
