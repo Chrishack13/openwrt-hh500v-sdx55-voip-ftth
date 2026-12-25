@@ -28,6 +28,6 @@ case "$1" in
   early-media) case "$2" in on) ast "database put ring early_media 1" ;; off) ast "database put ring early_media 0" ;; *) usage ;; esac ;;
   block) phone "$2"; ast "database put block $2 1" ;;
   unblock) phone "$2"; ast "database del block $2" ;;
-  test) ast "channel originate Local/s@hh500v-ring application Wait 5" ;;
+  test) ast "channel originate Local/ring@hh500v-test extension answer@hh500v-test" ;;
   *) usage ;;
 esac

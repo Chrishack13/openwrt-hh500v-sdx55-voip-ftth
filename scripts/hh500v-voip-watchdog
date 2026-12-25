@@ -31,6 +31,13 @@ if ! vdf_ok; then
 fi
 
 if ! fxs_ok; then
-  logger -t hh500v-voip-watchdog "hh500v_fxs missing, re-checking mhi_swip0 & idempotent init"
+  logger -t hh500v-voip-watchdog "hh500v_fxs missing, bouncing SDX55 VoIP stack (ZVOICETYPE 0,0 -> 0,1)"
   /usr/sbin/hh500v-voip-ctl init >/dev/null 2>&1
+  if [ -x /usr/bin/hh500v-sdx ]; then
+    /usr/bin/hh500v-sdx at set ZVOICETYPE 0,0 >/dev/null 2>&1 || true
+    sleep 2
+    /usr/bin/hh500v-sdx at set ZVOICETYPE 0,1 >/dev/null 2>&1 || true
+    sleep 4
+    asterisk -rx "pjsip qualify hh500v_fxs" >/dev/null 2>&1 || true
+  fi
 fi

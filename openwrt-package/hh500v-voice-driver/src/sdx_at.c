@@ -48,7 +48,7 @@ static int set_raw(int fd, const struct termios *saved)
 
 	cfmakeraw(&tio);
 	tio.c_cflag |= CLOCAL | CREAD;
-	tio.c_cflag &= ~CRTSCTS;
+	tio.c_cflag &= ~(CRTSCTS | HUPCL);
 	tio.c_iflag &= ~(IXON | IXOFF);
 	cfsetispeed(&tio, B115200);
 	cfsetospeed(&tio, B115200);
@@ -91,6 +91,7 @@ void sdx_at_close(struct sdx_at *a)
 {
 	if (!a)
 		return;
+	a->saved.c_cflag &= ~HUPCL;
 	tcsetattr(a->fd, TCSANOW, &a->saved);
 	close(a->fd);	/* also drops the lock */
 	free(a);
@@ -177,8 +178,16 @@ static int run_command(struct sdx_at *a, const char *cmd, size_t cmd_len,
 		resp[pos] = '\0';
 
 		final = at_final_result(resp);
-		if (final)
+		if (final) {
+			/* Let SDX55 AT daemon finish flushing trailing LF before next command. */
+			struct timespec gap = { .tv_sec = 0, .tv_nsec = 150000000L };
+			char drain[64];
+
+			nanosleep(&gap, NULL);
+			while (read(a->fd, drain, sizeof(drain)) > 0)
+				;
 			return final > 0 ? 0 : -EREMOTEIO;
+		}
 	}
 }
 

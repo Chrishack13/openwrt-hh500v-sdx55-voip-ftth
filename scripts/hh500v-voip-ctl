@@ -17,6 +17,7 @@ find_at_dev() {
 send_at() {
   local cmd="$1"
   find_at_dev || { echo "ERR: no AT ttyUSB device"; return 1; }
+  [ -c "$AT_DEV" ] || { echo "ERR: $AT_DEV is not a char device"; return 1; }
   (printf "%s\r" "$cmd"; sleep 1) | socat -T 2 - "$AT_DEV",raw,echo=0 2>/dev/null | tr '\r' ' '
 }
 
@@ -110,7 +111,7 @@ show_status() {
 
 ring_test() {
   echo "Ringing physical phone on HH500V RJ11 Phone port (plays hello-world)..."
-  asterisk -rx "channel originate PJSIP/hh500v_fxs application Playback hello-world"
+  asterisk -rx "channel originate Local/ring@hh500v-test extension answer@hh500v-test"
 }
 
 set_vodafone() {

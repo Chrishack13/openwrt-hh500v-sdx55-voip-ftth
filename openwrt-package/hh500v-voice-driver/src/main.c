@@ -26,7 +26,7 @@ void sdx_json_string(FILE *f, const char *s);
 #define MAX_SERVICES		256
 #define MAX_MESSAGES		512
 #define QMI_TIMEOUT_MS		2000
-#define AT_TIMEOUT_MS		2000
+#define AT_TIMEOUT_MS		3000
 #define LOOKUP_MS		1000
 #define SET_TRIES		3
 #define SET_RETRY_MS		1000

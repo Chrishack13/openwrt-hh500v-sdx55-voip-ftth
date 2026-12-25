@@ -92,10 +92,16 @@ AT+CFUN reset (too intrusive for an unattended job) - if restarting the
 voice bridge doesn't bring the registration back, the AT+CFUN reset above
 still has to be done by hand.
 
-Still unresolved: even with a healthy registration, the phone port does
-not reliably ring more than once per call attempt. Needs more
-investigation into the SDX55's FXS ring/CID timing before this can be
-called fixed.
+### Root Cause & Permanent Fix (Dec 2026, verified on `mhi_swip0` packet capture)
+
+1. **`From: "Anonymous" <sip:anonymous@anonymous.invalid>` crashes the SDX55 SIP daemon:**
+   Capturing `mhi_swip0` UDP `:5060` proved that sending an `INVITE` with an anonymous/non-numeric `From:` URI (e.g. `channel originate PJSIP/hh500v_fxs` without CallerID, or a real withheld/private caller from Vodafone) makes the SDX55 answer `100 Trying` and then **immediately hang its internal SIP stack** (stops replying to `CANCEL`, `OPTIONS`, and `REGISTER` until reset).
+   - **Fix in `pjsip.conf` (`[hh500v_fxs]`):** set `from_domain=192.168.3.1`, `100rel=no`, `timers=no`, and `allow=alaw,ulaw` (prevents `anonymous.invalid`/WAN IP `From:` headers and eliminates `PRACK`/`100rel` issues during outbound `183 Session Progress` early media).
+   - **Fix in `extensions.conf`:** sanitize empty/anonymous incoming `CALLERID(num)` in `[hh500v-ring]` to `"Private" <0000000000>` with `CALLERID(pres)=allowed`, and route ring tests through `[hh500v-test]` (`"MyHome Test" <100>`, 10s max, single-call guard).
+2. **Non-destructive SIP stack restart (`AT+ZVOICETYPE=0,0` → `0,1`):**
+   Toggling `hh500v-sdx at set ZVOICETYPE 0,0` → `sleep 2` → `0,1` cleanly sends `REGISTER (Expires: 0)` and re-registers `hh500v_fxs` within ~4 seconds without touching PCIe/MHI or dropping internet. Used in `hh500v-voip-watchdog` and MyHome's Full VoIP Reset.
+3. **AT port (`/dev/ttyUSB1`) stability (`sdx_at.c`):**
+   Clearing `HUPCL` on open/close and adding a `150 ms` post-command settle + trailing byte drain in `sdx_at.c` prevents consecutive AT queries (`hh500v-sdx status`) from wedging the SDX55 USB AT daemon.
 
 ## Trunk stops registering: check DNS first
 
