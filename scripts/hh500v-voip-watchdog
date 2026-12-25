@@ -1,8 +1,36 @@
 #!/bin/sh
-# Restart the voice bridge if the phone port has dropped its SIP registration
-# (seen after disconnecting/reconnecting the phone cable). Without this, the
-# landline silently stops accepting calls until someone restarts it by hand.
-if ! asterisk -rx "pjsip show contacts" 2>/dev/null | grep -q "^  Contact:  hh500v_fxs/"; then
-  logger -t hh500v-voip-watchdog "hh500v_fxs not registered, restarting voice bridge"
-  /etc/init.d/hh500v-voip restart
+# Self-heals dropped hh500v_fxs or vodafone_trunk registration without racing boot or manual resets.
+LOCK=/tmp/myhome-voip-reset.lock
+[ -d "$LOCK" ] && exit 0
+up=$(cut -d. -f1 /proc/uptime 2>/dev/null || echo 0)
+[ "${up:-0}" -lt 120 ] && exit 0
+pidof asterisk >/dev/null 2>&1 || exit 0
+
+fxs_ok() { asterisk -rx "pjsip show contacts" 2>/dev/null | grep -E "hh500v_fxs/.*(Avail|NonQual)" >/dev/null; }
+vdf_ok() { asterisk -rx "pjsip show registrations" 2>/dev/null | grep -q "Registered"; }
+
+if fxs_ok && vdf_ok; then
+  exit 0
+fi
+
+# Double-check after 10s so normal brief re-registration is never interrupted
+sleep 10
+[ -d "$LOCK" ] && exit 0
+if fxs_ok && vdf_ok; then
+  exit 0
+fi
+
+mkdir "$LOCK" 2>/dev/null || exit 0
+trap 'rmdir "$LOCK" 2>/dev/null' EXIT
+
+if ! vdf_ok; then
+  logger -t hh500v-voip-watchdog "vodafone_trunk not registered, refreshing voip_wan & res_pjsip"
+  ifup voip_wan >/dev/null 2>&1
+  sleep 3
+  asterisk -rx "pjsip send register vodafone_trunk" >/dev/null 2>&1
+fi
+
+if ! fxs_ok; then
+  logger -t hh500v-voip-watchdog "hh500v_fxs missing, re-checking mhi_swip0 & idempotent init"
+  /usr/sbin/hh500v-voip-ctl init >/dev/null 2>&1
 fi
