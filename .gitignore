@@ -10,3 +10,8 @@ stock_dump/
 vodafone-h268q-backup/
 .DS_Store
 Thumbs.db
+
+# MyHome app lives in its own private repo, not here
+app/
+*.dex
+*.class

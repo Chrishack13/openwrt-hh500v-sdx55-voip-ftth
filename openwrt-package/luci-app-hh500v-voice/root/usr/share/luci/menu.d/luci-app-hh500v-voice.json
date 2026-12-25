@@ -1,0 +1,12 @@
+{
+	"admin/services/hh500v_voice": {
+		"title": "HH500V Voice",
+		"action": {
+			"type": "view",
+			"path": "hh500v_voice/settings"
+		},
+		"depends": {
+			"acl": [ "luci-app-hh500v-voice" ]
+		}
+	}
+}

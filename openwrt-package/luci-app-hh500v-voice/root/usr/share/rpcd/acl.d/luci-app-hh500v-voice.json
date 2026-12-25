@@ -1,0 +1,11 @@
+{
+	"luci-app-hh500v-voice": {
+		"description": "Grant access to HH500V Voice configuration",
+		"read": {
+			"uci": [ "hh500v_voice" ]
+		},
+		"write": {
+			"uci": [ "hh500v_voice" ]
+		}
+	}
+}
