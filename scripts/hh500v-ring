@@ -12,7 +12,8 @@ Usage: hh500v-ring <command>
   total <seconds>      how long a call rings (default 60)
   cadence <on> <off>   seconds for pattern mode (default 3 3)
   dnd on|off           do not disturb (callers get busy)
-  block <number>       reject a caller
+  early-media on|off   hear carrier announcements on outbound calls
+  block <number>       reject a caller (matches local, +30 and 0030)
   unblock <number>
   test                 ring the phone now with these settings
 USAGE
@@ -24,6 +25,7 @@ case "$1" in
   total) num "$2"; ast "database put ring total $2" ;;
   cadence) num "$2"; num "$3"; ast "database put ring on $2"; ast "database put ring off $3" ;;
   dnd) case "$2" in on) ast "database put ring dnd 1" ;; off) ast "database put ring dnd 0" ;; *) usage ;; esac ;;
+  early-media) case "$2" in on) ast "database put ring early_media 1" ;; off) ast "database put ring early_media 0" ;; *) usage ;; esac ;;
   block) phone "$2"; ast "database put block $2 1" ;;
   unblock) phone "$2"; ast "database del block $2" ;;
   test) ast "channel originate Local/s@hh500v-ring application Wait 5" ;;
