@@ -11,7 +11,10 @@
 <body>
 <header>
 	<h1>MyHome</h1>
-	<span id="conn" class="pill">…</span>
+	<div class="head-right">
+		<span id="updated" class="stamp"></span>
+		<span id="conn" class="pill">…</span>
+	</div>
 </header>
 
 <main>
@@ -53,7 +56,21 @@
 	</section>
 
 	<section id="tab-devices" class="tab" hidden>
-		<div class="card"><h2 id="dev-title">Συσκευές</h2><ul id="devices" class="rows"></ul></div>
+		<div class="card"><h2 id="dev-title">Συσκευές</h2><ul id="devices" class="rows"><li class="muted">Φόρτωση…</li></ul></div>
+	</section>
+
+	<section id="tab-phone" class="tab" hidden>
+		<div class="card">
+			<h2>Κατάσταση</h2>
+			<ul id="ph-status" class="rows"><li class="muted">Φόρτωση…</li></ul>
+		</div>
+		<div class="card">
+			<h2>Ρυθμίσεις</h2>
+			<label class="check"><input id="ph-driver" type="checkbox"> Driver φωνής ενεργός</label>
+			<label class="check"><input id="ph-reapply" type="checkbox"> Επανεφαρμογή στη σύνδεση</label>
+			<button id="ph-apply">Επανεφαρμογή ρυθμίσεων τώρα</button>
+			<button id="ph-restart" class="danger">Επανεκκίνηση τηλεφωνίας</button>
+		</div>
 	</section>
 
 	<section id="tab-history" class="tab" hidden>
@@ -78,15 +95,40 @@
 			<button class="danger" data-action="reboot" data-confirm="Να γίνει επανεκκίνηση του router; Θα λείψει περίπου 2 λεπτά.">Επανεκκίνηση router</button>
 			<button id="logout">Αποσύνδεση και διαγραφή κωδικού</button>
 		</div>
+		<div class="card">
+			<h2>Wi-Fi</h2>
+			<ul id="wifi-toggles" class="rows"><li class="muted">Φόρτωση…</li></ul>
+		</div>
+		<div class="card">
+			<h2>Προστασία</h2>
+			<ul id="protection" class="rows"><li class="muted">Φόρτωση…</li></ul>
+		</div>
 		<div class="card"><h2>Συναγερμός</h2><p class="muted">Θα προστεθεί σε επόμενη έκδοση.</p></div>
 	</section>
 </main>
 
 <nav hidden>
-	<button data-tab="home" aria-current="page">Σπίτι</button>
-	<button data-tab="devices">Συσκευές</button>
-	<button data-tab="history">24 ώρες</button>
-	<button data-tab="control">Έλεγχος</button>
+	<button data-tab="home" aria-current="page">
+		<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 9.5V20h5v-6h4v6h5V9.5"/></svg>
+		<span>Σπίτι</span>
+	</button>
+	<button data-tab="devices">
+		<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+		<span>Συσκευές</span>
+		<span id="dev-count" class="badge" hidden></span>
+	</button>
+	<button data-tab="phone">
+		<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h4l2 5-2.5 1.5a11 11 0 005 5L16 12l5 2v4a2 2 0 01-2 2A16 16 0 014 5a2 2 0 012-2z"/></svg>
+		<span>Τηλέφωνο</span>
+	</button>
+	<button data-tab="history">
+		<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>
+		<span>24 ώρες</span>
+	</button>
+	<button data-tab="control">
+		<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="9" cy="7" r="2.2"/><circle cx="15" cy="12" r="2.2"/><circle cx="7" cy="17" r="2.2"/></svg>
+		<span>Έλεγχος</span>
+	</button>
 </nav>
 <div id="tooltip" hidden></div>
 <script src="app.js"></script>

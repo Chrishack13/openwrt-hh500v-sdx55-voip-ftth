@@ -201,11 +201,19 @@ function state(ok, good, bad) {
 	return el('span', { className: ok ? 'ok-text' : 'bad-text', textContent: ok ? '✓ ' + good : '✕ ' + bad });
 }
 
+function toggle(on, handler) {
+	const b = el('button', { className: 'toggle' + (on ? ' on' : ''), textContent: on ? 'Ενεργό' : 'Κλειστό', onclick: handler });
+	b.setAttribute('role', 'switch');
+	b.setAttribute('aria-checked', on ? 'true' : 'false');
+	return b;
+}
+
 async function refreshStatus() {
 	const s = await call('status');
 	const temp = s.temps.length ? Math.max(...s.temps) : 0;
 	const cpu = live.length ? live[live.length - 1].cpu : null;
 	$('#health').replaceChildren(
+		tile('Μοντέλο', s.model || '–'),
 		tile('Σε λειτουργία', duration(s.uptime)),
 		tile('Θερμοκρασία', temp ? temp.toFixed(0) + ' °C' : '–'),
 		tile('CPU', cpu === null ? '–' : cpu.toFixed(0) + ' %'),
@@ -230,7 +238,11 @@ async function refreshStatus() {
 async function refreshDevices() {
 	const { devices } = await call('devices');
 	devices.sort((a, b) => (b.online - a.online) || a.name.localeCompare(b.name));
-	$('#dev-title').textContent = `Συσκευές (${devices.filter(d => d.online).length} συνδεδεμένες)`;
+	const online = devices.filter(d => d.online).length;
+	$('#dev-title').textContent = `Συσκευές (${online} συνδεδεμένες)`;
+	const badge = $('#dev-count');
+	badge.textContent = online;
+	badge.hidden = online === 0;
 	$('#devices').replaceChildren(...devices.map(d => {
 		const via = d.wifi ? `Wi-Fi ${d.wifi.band} · ${d.wifi.signal} dBm` : d.online ? 'καλώδιο / powerline' : 'εκτός';
 		const rename = el('button', { className: 'small', textContent: 'Όνομα', onclick: async () => {
@@ -246,6 +258,45 @@ async function refreshDevices() {
 		} });
 		return row((d.online ? '● ' : '○ ') + d.name + (d.blocked ? ' (μπλοκαρισμένη)' : ''), `${d.ip || ''} · ${via}`, rename, block);
 	}));
+}
+
+async function refreshPhone() {
+	const v = await call('voice_get');
+	const voip = v.voip || {};
+	const registered = voip.registration === 'registered';
+	$('#ph-status').replaceChildren(
+		row('Εγγραφή SIP', registered ? 'Vodafone' : '',
+			state(registered, 'Εγγεγραμμένο στη Vodafone', 'Χωρίς εγγραφή SIP')),
+		row('Asterisk', '', state(voip.running, 'τρέχει', 'σταματημένο'))
+	);
+	$('#ph-driver').checked = !!v.driver_enabled;
+	$('#ph-reapply').checked = !!v.reapply_on_reconnect;
+}
+
+async function refreshControl() {
+	const s = await call('status');
+	const byBand = {};
+	s.radios.forEach(r => { if (r.band) byBand[r.band] = r; });
+	const wifiRow = (band, label) => {
+		const r = byBand[band];
+		const on = !!(r && r.up && !r.disabled);
+		return row('Wi-Fi ' + label,
+			r ? (r.networks.map(n => n.ssid).join(', ') + ' · κανάλι ' + r.channel) : 'μη διαθέσιμο',
+			toggle(on, async () => {
+				if (on && !confirm(`Να κλείσει το Wi-Fi ${label}; Οι συσκευές σε αυτή τη ζώνη θα αποσυνδεθούν.`)) return;
+				await act(() => call('wifi_band', { band, up: !on }));
+				refreshControl();
+			}));
+	};
+	$('#wifi-toggles').replaceChildren(wifiRow('2g', '2.4 GHz'), wifiRow('5g', '5 GHz'));
+	const ad = s.adblock || {};
+	const adOn = !!ad.active;
+	$('#protection').replaceChildren(row('Adblock',
+		ad.domains != null ? ad.domains.toLocaleString('el-GR') + ' domains' : '',
+		toggle(adOn, async () => {
+			await act(() => call('adblock_toggle', { enabled: !adOn }));
+			refreshControl();
+		})));
 }
 
 async function refreshHistory() {
@@ -305,11 +356,16 @@ async function loop() {
 					if (tick % 2 === 0) await refreshSpeed();
 				} else if (tab === 'devices' && tick % 5 === 0) {
 					await refreshDevices();
+				} else if (tab === 'phone' && tick % 5 === 0) {
+					await refreshPhone();
+				} else if (tab === 'control' && tick % 5 === 0) {
+					await refreshControl();
 				} else if (tab === 'history' && tick % 30 === 0) {
 					await refreshHistory();
 				}
 				tick++;
 				setConn(true, 'συνδεδεμένο');
+				$('#updated').textContent = 'ενημερώθηκε ' + new Date().toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' });
 			} catch (e) {
 				setConn(false, 'χωρίς σύνδεση');
 				if (e.denied) return logout(false);
@@ -390,6 +446,19 @@ $('#st-hourly').addEventListener('change', ev => act(() => call('speed_hourly', 
 
 $('#logout').addEventListener('click', () => logout(true));
 
+const b01 = x => x ? '1' : '0';
+$('#ph-driver').addEventListener('change', ev => act(() => call('voice_set', { driver_enabled: b01(ev.target.checked) })));
+$('#ph-reapply').addEventListener('change', ev => act(() => call('voice_set', { reapply_on_reconnect: b01(ev.target.checked) })));
+$('#ph-apply').addEventListener('click', async () => {
+	const r = await act(() => call('voice_set', { driver_enabled: b01($('#ph-driver').checked), reapply_on_reconnect: b01($('#ph-reapply').checked) }));
+	if (r) alert('Οι ρυθμίσεις εφαρμόστηκαν.');
+});
+$('#ph-restart').addEventListener('click', async () => {
+	if (!confirm('Η τηλεφωνία θα κοπεί για λίγο. Συνέχεια;')) return;
+	const r = await act(() => call('voice_restart'));
+	if (r) alert('Η εντολή στάλθηκε.');
+});
+
 /* ---------- demo data (index.html?demo), used for testing without a router ---------- */
 
 let demoRx = 0, demoTx = 0;
@@ -403,7 +472,7 @@ function demoCall(method, args) {
 		return { time: now + demoRx / 1e9, wan: { rx: demoRx, tx: demoTx }, cpu: { total: now * 100, idle: now * 92 } };
 	}
 	if (method === 'status') return {
-		uptime: 93000, temps: [64, 68], memory: { available: 587000000 }, disk: { total_kb: 72700, used_kb: 22100 },
+		model: 'MyHome HH500V', uptime: 93000, temps: [64, 68], memory: { available: 587000000 }, disk: { total_kb: 72700, used_kb: 22100 },
 		adblock: { active: true, domains: 255849 }, banip: { status: 'active', elements: '44 895' },
 		voip: { running: true, registration: 'none' }, interfaces: { wan: { up: true, ipv4: '203.0.113.7' } },
 		radios: [{ band: '5g', channel: 36, up: true, networks: [{ ssid: 'Demo' }] }, { band: '2g', channel: 11, up: true, networks: [{ ssid: 'Demo' }] }]
@@ -426,6 +495,7 @@ function demoCall(method, args) {
 		history: [[now - 3600, 287.4, 139.2, 7.1], [now - 60, 291.0, 140.5, 6.8]]
 	};
 	if (method === 'ping') return { loss: 0, avg_ms: 7.4 };
+		if (method === 'voice_get') return { driver_enabled: true, reapply_on_reconnect: true, voip: { running: true, registration: 'registered' } };
 	return { ok: true };
 }
 

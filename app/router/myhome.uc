@@ -333,6 +333,86 @@ const methods = {
 			let rtt = match(out, /= [0-9.]+\/([0-9.]+)\//);
 			return { loss: loss ? +loss[1] : 100, avg_ms: rtt ? +rtt[1] : null };
 		}
+	},
+
+	voice_get: {
+		call: function() {
+			return {
+				driver_enabled: trim(sh("uci -q get hh500v_voice.main.enabled")) == "1",
+				reapply_on_reconnect: trim(sh("uci -q get hh500v_voice.main.reapply_on_reconnect")) == "1",
+				voip: voip()
+			};
+		}
+	},
+
+	voice_set: {
+		args: { driver_enabled: '', reapply_on_reconnect: '' },
+		call: function(req) {
+			// only the literal '0'/'1' reaches uci, never any other request value;
+			// an empty/absent field leaves that option unchanged
+			let touched = false;
+			let de = req.args.driver_enabled;
+			if (de == '0' || de == '1') {
+				system(['uci', 'set', 'hh500v_voice.main.enabled=' + de]);
+				touched = true;
+			}
+			let rr = req.args.reapply_on_reconnect;
+			if (rr == '0' || rr == '1') {
+				system(['uci', 'set', 'hh500v_voice.main.reapply_on_reconnect=' + rr]);
+				touched = true;
+			}
+			if (!touched)
+				return { ok: false, error: 'nothing to set' };
+			system(['uci', 'commit', 'hh500v_voice']);
+			system('/etc/init.d/hh500v-voice reload >/dev/null 2>&1 &');
+			return { ok: true };
+		}
+	},
+
+	voice_restart: {
+		call: function() {
+			system('(/etc/init.d/asterisk restart; /etc/init.d/hh500v-voice reload) >/dev/null 2>&1 &');
+			system(['logger', '-t', 'myhome', 'voice_restart']);
+			return { ok: true };
+		}
+	},
+
+	wifi_band: {
+		args: { band: '', up: false },
+		call: function(req) {
+			let band = req.args.band;
+			if (band != '2g' && band != '5g')
+				return { ok: false, error: 'invalid band' };
+			if (type(req.args.up) != "bool")
+				return { ok: false, error: 'invalid up' };
+			// radio name comes from config via radios(), never from the request
+			let radio = null;
+			for (let r in radios()) {
+				if (r.band == band) {
+					radio = r.name;
+					break;
+				}
+			}
+			if (!radio)
+				return { ok: false, error: 'radio not found' };
+			system(['uci', 'set', 'wireless.' + radio + '.disabled=' + (req.args.up ? '0' : '1')]);
+			system(['uci', 'commit', 'wireless']);
+			system('wifi reload >/dev/null 2>&1 &');
+			return { ok: true };
+		}
+	},
+
+	adblock_toggle: {
+		args: { enabled: false },
+		call: function(req) {
+			if (type(req.args.enabled) != "bool")
+				return { ok: false, error: 'invalid enabled' };
+			if (req.args.enabled)
+				system('/etc/init.d/adblock-fast enable >/dev/null 2>&1; /etc/init.d/adblock-fast start >/dev/null 2>&1 &');
+			else
+				system('/etc/init.d/adblock-fast stop >/dev/null 2>&1; /etc/init.d/adblock-fast disable >/dev/null 2>&1 &');
+			return { ok: true };
+		}
 	}
 };
 
