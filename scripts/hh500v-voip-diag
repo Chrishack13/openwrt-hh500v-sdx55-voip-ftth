@@ -1,0 +1,126 @@
+#!/bin/sh
+# hh500v-voip-diag — Strictly passive, non-ringing SIP diagnostic helper for HH500V OpenWrt
+# NEVER originates calls, NEVER sends INVITEs, NEVER modifies voice/SLIC state.
+# Captures in-memory PJSIP history (res_pjsip_history) for both vodafone_trunk and hh500v_fxs.
+
+set -u
+
+SDX_BIN="/usr/bin/hh500v-sdx"
+AT_DEV="/dev/ttyUSB1"
+CDR_FILE="/var/log/asterisk/cdr-csv/Master.csv"
+HISTORY_COUNT=12
+CDR_LINES=10
+LOG_LINES=25
+
+redact_stream() {
+  sed -E \
+    -e 's/^([[:space:]]*[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]:[[:space:]]*).*/\1<REDACTED>/' \
+    -e 's/^([[:space:]]*[Pp][Rr][Oo][Xx][Yy]-[Aa][Uu][Tt][Hh][Oo][Rr][Ii][Zz][Aa][Tt][Ii][Oo][Nn]:[[:space:]]*).*/\1<REDACTED>/' \
+    -e 's/^([[:space:]]*[Ww][Ww][Ww]-[Aa][Uu][Tt][Hh][Ee][Nn][Tt][Ii][Cc][Aa][Tt][Ee]:[[:space:]]*).*/\1<REDACTED>/' \
+    -e 's/^([[:space:]]*[Pp][Rr][Oo][Xx][Yy]-[Aa][Uu][Tt][Hh][Ee][Nn][Tt][Ii][Cc][Aa][Tt][Ee]:[[:space:]]*).*/\1<REDACTED>/' \
+    -e 's/([Pp][Aa][Ss][Ss][Ww][Oo][Rr][Dd][[:space:]]*[:=][[:space:]]*)[^[:space:];,]+/\1<REDACTED>/g' \
+    -e 's/(^|[^0-9])([0-9]{3})[0-9]{4,7}([0-9]{2})([^0-9]|$)/\1\2****\3\4/g' \
+    -e 's/(^|[^0-9])([0-9]{3})[0-9]{4,7}([0-9]{2})([^0-9]|$)/\1\2****\3\4/g'
+}
+
+usage() {
+  echo "Usage: $0 {on|off|clear|dump}"
+  echo "  on     Enable in-memory PJSIP history and clear prior entries"
+  echo "  off    Disable in-memory PJSIP history"
+  echo "  clear  Clear in-memory PJSIP history"
+  echo "  dump   Read-only redacted diagnostic dump (never rings)"
+}
+
+cmd_on() {
+  asterisk -rx "pjsip set history on" 2>&1
+  asterisk -rx "pjsip set history clear" 2>&1
+  echo "PJSIP history status:"
+  asterisk -rx "pjsip show history" 2>&1 | redact_stream
+}
+
+cmd_off() {
+  asterisk -rx "pjsip set history off" 2>&1
+}
+
+cmd_clear() {
+  asterisk -rx "pjsip set history clear" 2>&1
+}
+
+cmd_dump() {
+  echo "=== hh500v-voip-diag dump (read-only, redacted) ==="
+  date -u +"UTC: %Y-%m-%dT%H:%M:%SZ" 2>/dev/null || true
+
+  echo ""
+  echo "=== 1. PJSIP Contacts & Registrations ==="
+  asterisk -rx "pjsip show contacts" 2>&1 | redact_stream
+  echo "---"
+  asterisk -rx "pjsip show registrations" 2>&1 | redact_stream
+
+  echo ""
+  echo "=== 2. SDX55 Status (hh500v-sdx status) ==="
+  if [ -x "$SDX_BIN" ]; then
+    "$SDX_BIN" status 2>&1 | redact_stream
+  else
+    echo "hh500v-sdx not found or not executable at $SDX_BIN"
+  fi
+
+  echo ""
+  echo "=== 3. SDX55 Caller-ID Mode (AT+ZCIDMODE?) ==="
+  if [ -c "$AT_DEV" ]; then
+    if command -v socat >/dev/null 2>&1; then
+      (printf "AT+ZCIDMODE?\r"; sleep 1) | socat -T 2 - "$AT_DEV",raw,echo=0 2>/dev/null | tr '\r' ' ' | redact_stream
+      echo ""
+    else
+      echo "socat not available; skipping AT+ZCIDMODE?"
+    fi
+  else
+    echo "$AT_DEV not present; skipping AT+ZCIDMODE?"
+  fi
+
+  echo ""
+  echo "=== 4. PJSIP History Summary (redacted) ==="
+  HIST_OUT=$(asterisk -rx "pjsip show history" 2>&1 || true)
+  printf '%s\n' "$HIST_OUT" | redact_stream
+
+  echo ""
+  echo "=== 5. Last $HISTORY_COUNT PJSIP History Entries (redacted) ==="
+  ENTRIES=$(printf '%s\n' "$HIST_OUT" | awk '/^[[:space:]]*[0-9]+[[:space:]]/ { print $1 }' | tail -n "$HISTORY_COUNT")
+  if [ -z "$ENTRIES" ]; then
+    echo "(no history entries captured; run '$0 on' before a call)"
+  else
+    for entry in $ENTRIES; do
+      case "$entry" in
+        ''|*[!0-9]*) continue ;;
+      esac
+      echo "--- entry $entry ---"
+      asterisk -rx "pjsip show history entry $entry" 2>&1 | redact_stream
+    done
+  fi
+
+  echo ""
+  echo "=== 6. Last $CDR_LINES CDR Lines (Master.csv, phone-masked) ==="
+  if [ -r "$CDR_FILE" ]; then
+    tail -n "$CDR_LINES" "$CDR_FILE" 2>&1 | redact_stream
+  else
+    echo "$CDR_FILE not present or not readable"
+  fi
+
+  echo ""
+  echo "=== 7. Recent hh500v-sdx / hh500v-voip Logs (last $LOG_LINES lines) ==="
+  if command -v logread >/dev/null 2>&1; then
+    logread 2>&1 | grep -E 'hh500v-sdx|hh500v-voip' | tail -n "$LOG_LINES" | redact_stream
+  else
+    echo "logread not available"
+  fi
+}
+
+case "${1:-}" in
+  on)    cmd_on ;;
+  off)   cmd_off ;;
+  clear) cmd_clear ;;
+  dump)  cmd_dump ;;
+  *)
+    usage
+    exit 1
+    ;;
+esac

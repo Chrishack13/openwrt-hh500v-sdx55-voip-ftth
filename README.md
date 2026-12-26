@@ -262,6 +262,10 @@ All services verified running concurrently with **46.5 MB free flash** and **571
 ├── README.md                                     # Project overview, architecture & verified results
 ├── LICENSE                                       # GPL-2.0-or-later
 ├── docs/
+│   ├── ARCHITECTURE_BAREMETAL.md                 # Bare-metal Layers 0-3 SDX55 driver & passive jamming detector
+│   ├── DRIVER.md                                 # hh500v-sdx userspace driver & CLI reference
+│   ├── FXS_FINDINGS.md                           # SDX55 FXS SLIC hardware capabilities & limits
+│   ├── RING_BUG_INVESTIGATION.md                 # Forensic audit of Osio OSW-4710B 2nd-call ring behavior
 │   ├── REVERSE_ENGINEERING.md                    # Complete NAND/DTB/MHI/USB/AT/PJSIP RE report
 │   ├── VODAFONE_GR_FTTH_VOIP.md                  # Vodafone Greece FTTH VLAN 835/837 & SBC DNS guide
 │   ├── OPENWRT_HARDENING_AND_PLUGINS.md          # SQM CAKE, Adblock, DoH, banIP, Telemetry, WireGuard
@@ -274,6 +278,8 @@ All services verified running concurrently with **46.5 MB free flash** and **571
 │   ├── patch-mhi-ko.py                           # Reproducible 1-byte ELF patcher (Python 3)
 │   ├── patch-mhi-ko.sh                           # Zero-dependency BusyBox/OpenWrt shell patcher
 │   ├── hh500v-voip-ctl                           # Live SDX55 AT + MHI + Asterisk control CLI
+│   ├── hh500v-voip-diag                          # Passive redacted SIP history capture helper
+│   ├── hh500v-voip-watchdog                      # Periodic VoIP/MHI health watchdog
 │   └── hh500v-voip.init                          # OpenWrt init.d auto-boot service
 ├── configs/
 │   ├── asterisk/                                 # Production Asterisk 23.2.2 PJSIP + dialplan configs
@@ -286,6 +292,9 @@ All services verified running concurrently with **46.5 MB free flash** and **571
 
 ## 10. Deep-Dive Technical Docs
 
+- **[Bare-Metal SDX55 Host Driver Architecture (Layers 0–3)](docs/ARCHITECTURE_BAREMETAL.md)** — Zero-dependency static C11 (`~152 KB`) driver inspecting PCIe Gen3 BAR0/MHI v1.0 rings, raw 7-byte QMI-over-`AF_QIPCRTR` (Node 2 APSS `QMI_CSD v2.0` + Node 3 MPSS), passive 4G/5G RF + MIMO RX chains + 29-sensor silicon thermal telemetry (works with no SIM), and real-time EWMA/Z-Score/CUSUM passive jamming detection (`hh500v-sdx hw|probe|rf|rf-watch|thermal`).
+- **[`hh500v-sdx` Driver & CLI Reference](docs/DRIVER.md)** — UCI configuration, CLI options (`--json`), and OpenWrt SDK packaging.
+- **[2nd-Call Ring Investigation (`Osio OSW-4710B`)](docs/RING_BUG_INVESTIGATION.md)** — Forensic analysis of missed-call LCD/ring state and non-intrusive diagnostic workflow (`hh500v-voip-diag`).
 - **[Hardware & Firmware Reverse Engineering Report](docs/REVERSE_ENGINEERING.md)** — NAND `mtd18` SquashFS/FIT extraction, `AP-HK10-C2` DTB analysis, `mhi_pci_generic.ko` ELF relocation math, USB `305a:1421` pitfalls, SDX55 PJSIP discovery, and GPIO reset control.
 - **[Vodafone Greece FTTH & VoIP Technical Guide](docs/VODAFONE_GR_FTTH_VOIP.md)** — VLAN 835 PPPoE Dual-Stack, VLAN 837 Priority 5 DHCP Option 121 routes, private `ngn.hol.net` DNS & rebind protection fix, SBC SRV discovery, and EETT SIP credentials workflow.
 - **[OpenWrt Hardening, SQM CAKE & Plugin Stack](docs/OPENWRT_HARDENING_AND_PLUGINS.md)** — Bufferbloat tuning, Hagezi Pro ad blocking, DoH coexistence with ISP VoIP DNS, WAN-only `banIP`, 12-sensor `collectd` telemetry, and free WireGuard On/Off VPN.

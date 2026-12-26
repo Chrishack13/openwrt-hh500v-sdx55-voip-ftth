@@ -164,6 +164,23 @@ int sdx_sip_on_readable(int fd, sdx_event_cb cb, void *user);
 int sdx_sip_describe(const uint8_t *ip, size_t len, int from_modem,
 		     char *out, size_t out_sz);
 
+/* Pure post-CANCEL SLIC ring-recovery state machine (sdx_sip_proto.c). */
+enum sdx_slic_action {
+	SDX_SLIC_NONE = 0,
+	SDX_SLIC_MARK_BUSY,	/* CANCEL seen: pause incoming dials */
+	SDX_SLIC_START_RECOVER,	/* 487 (INVITE) seen: schedule ZVOICETYPE bounce */
+	SDX_SLIC_ABORT_BUSY,	/* glare: 200 (INVITE) or outgoing call cancelled bounce */
+};
+
+struct sdx_slic_watch {
+	int incoming_ringing;
+	int cancel_seen;
+	int recover_pending;
+};
+
+enum sdx_slic_action sdx_slic_watch_feed(struct sdx_slic_watch *w,
+					 const char *sip_line);
+
 /* ---- Config (UCI): config.c, parser in config_proto.c (pure) ----------- */
 
 /*
@@ -181,6 +198,7 @@ struct sdx_setting {
 struct sdx_config {
 	int enabled;			/* master on/off; 0 = apply nothing */
 	int reapply_on_reconnect;	/* re-assert when the modem re-enumerates */
+	int recover_on_cancel;		/* opt-in: bounce ZVOICETYPE on CANCEL->487 (default 0) */
 	int apply_tries;		/* passed to sdx_at_set (modem is slow after boot) */
 	int apply_retry_ms;
 	struct sdx_setting items[SDX_CFG_MAX_ITEMS];
@@ -213,6 +231,7 @@ int sdx_apply_all(const struct sdx_config *c, struct sdx_at *at, struct sdx_qmi 
 struct sdx_daemon_opts {
 	const char *qmi_dev;	/* NULL skips the source */
 	const char *at_dev;
+	const char *sip_if;	/* NULL skips post-CANCEL SLIC recovery */
 	int watch_reconnect;	/* re-apply when the modem re-enumerates */
 	int oneshot;		/* apply once from UCI and exit (boot / `reload`) */
 };
@@ -233,4 +252,232 @@ struct sdx_monitor_opts {
 /* A source that cannot be opened is reported and skipped. 0, or -errno if none opened. */
 int sdx_monitor(const struct sdx_monitor_opts *o);
 
+/* ---- Layer 0: PCIe / MHI hardware telemetry (sdx_mhi_proto.c, sdx_mhi.c) - */
+
+#define SDX_MHI_MAX_CHANS	32
+#define SDX_MHI_MAX_EVENTS	16
+#define SDX_MHI_MAX_IRQS	16
+
+struct sdx_mhi_chan {
+	char name[24];
+	int id;
+	unsigned int state;
+	unsigned int brstmode;
+	unsigned int type;	/* 1 = UL, 2 = DL */
+	unsigned int event_ring;
+	uint64_t base, len, rp, wp, db;
+};
+
+struct sdx_mhi_event {
+	int index;
+	unsigned int intmod_count, intmod_time;
+	uint64_t base, len, rp, wp, db;
+};
+
+struct sdx_mhi_hw {
+	uint16_t vendor, device, subvendor, subdevice;
+	char link_speed[32], link_width[16];
+	char max_link_speed[32], max_link_width[16];
+	char power_state[16];
+	uint64_t bar0_start, bar0_end, bar2_start, bar2_end;
+	int irqs[SDX_MHI_MAX_IRQS], n_irqs;
+
+	char pm_state[24], mhi_state[24], ee_name[32];
+	uint64_t m0_count, m2_count, m3_count;
+	int dev_wake, pending_pkts;
+
+	int regs_valid;
+	uint32_t mhi_reglen, mhi_ver, mhi_cfg, mhi_ctrl, mhi_status;
+	uint32_t bhi_execenv, bhi_status;
+	uint32_t oem_pk_hash[16];
+	int has_oem_pk_hash;
+
+	unsigned int max_channels, num_event_rings, num_hw_event_rings;
+
+	struct sdx_mhi_chan chans[SDX_MHI_MAX_CHANS];
+	size_t n_chans;
+	struct sdx_mhi_event events[SDX_MHI_MAX_EVENTS];
+	size_t n_events;
+};
+
+void sdx_mhi_decode_cfg(uint32_t mhi_cfg, unsigned int *max_ch,
+			unsigned int *n_er, unsigned int *n_hw_er);
+int sdx_mhi_parse_states(const char *text, struct sdx_mhi_hw *hw);
+int sdx_mhi_parse_regdump(const char *text, struct sdx_mhi_hw *hw);
+int sdx_mhi_parse_channels(const char *text, struct sdx_mhi_chan *out, size_t max);
+int sdx_mhi_parse_events(const char *text, struct sdx_mhi_event *out, size_t max);
+int sdx_mhi_parse_oem_hash(const char *text, uint32_t out[16]);
+int sdx_mhi_read_hw(const char *pci_addr, const char *mhi_name, struct sdx_mhi_hw *hw);
+
+/* ---- Layer 1: Raw QMI-over-QRTR (sdx_qrtr_qmi_proto.c, sdx_qrtr_qmi.c) -- */
+
+#define QRTR_QMI_HDR_LEN	7
+
+struct qrtr_qmi_msg {
+	uint8_t flags;		/* 0x00=REQ, 0x02=RESP, 0x04=IND */
+	uint16_t txn;
+	uint16_t msg_id;
+	const uint8_t *tlv;
+	size_t tlv_len;
+};
+
+int qrtr_qmi_encode(uint8_t flags, uint16_t txn, uint16_t msg_id,
+		    const uint8_t *tlv, size_t tlv_len,
+		    uint8_t *out, size_t out_sz);
+int qrtr_qmi_decode(const uint8_t *buf, size_t len, struct qrtr_qmi_msg *m);
+int qrtr_qmi_result(const struct qrtr_qmi_msg *m);
+int qrtr_qmi_parse_supported(const uint8_t *tlv, size_t tlv_len,
+			     uint16_t *ids, size_t max);
+
+int sdx_qrtr_qmi_open(void);
+int sdx_qrtr_qmi_find(uint32_t want_node, uint32_t want_svc,
+		      uint32_t *out_node, uint32_t *out_port, int timeout_ms);
+int sdx_qrtr_qmi_req(int fd, uint32_t node, uint32_t port, uint16_t msg_id,
+		     const uint8_t *tlv, size_t tlv_len,
+		     uint8_t *resp, size_t resp_sz, int timeout_ms);
+int sdx_qrtr_qmi_req_ind(int fd, uint32_t node, uint32_t port, uint16_t msg_id,
+			 const uint8_t *tlv, size_t tlv_len,
+			 uint8_t *resp, size_t resp_sz,
+			 uint8_t *ind, size_t ind_sz, size_t *ind_len,
+			 int timeout_ms);
+
+/* ---- Layer 2: Passive RF telemetry, thermal & jamming detector ----------- */
+
+#define SDX_RF_MAX_CHAINS	4
+#define SDX_RF_MAX_CELLS	24
+#define SDX_RF_MAX_INTER_FREQS	8
+#define SDX_THERMAL_MAX_SENSORS	40
+
+struct sdx_rf_signal {
+	int has_lte;
+	int lte_rssi_dbm, lte_rsrq_db, lte_rsrp_dbm, lte_snr_x10_db;
+	int has_nr5g;
+	int nr5g_rsrp_dbm, nr5g_snr_x10_db, nr5g_rsrq_db;
+};
+
+struct sdx_rf_band {
+	int valid;
+	uint8_t radio_if;
+	uint16_t raw_band_class;
+	uint32_t channel;
+	int band_num, dl_mhz_x10, bw_mhz;
+};
+
+struct sdx_rf_rx_chain {
+	int present, tuned;
+	int rx_pwr_x10_dbm, ecio_x10_db, rsrp_x10_dbm;
+	int phase_x100_deg, phase_valid;
+};
+
+struct sdx_rf_tx_rx {
+	struct sdx_rf_rx_chain rx[SDX_RF_MAX_CHAINS];
+	int tx_present, tx_in_traffic, tx_pwr_x10_dbm;
+};
+
+struct sdx_rf_cell {
+	uint32_t earfcn;
+	int band_num;
+	uint16_t pci;
+	int rsrq_x10_db, rsrp_x10_dbm, rssi_x10_dbm, srxlev;
+	int is_serving, is_inter_freq;
+};
+
+struct sdx_rf_cells {
+	int valid, ue_in_idle;
+	char plmn[12];
+	uint16_t tac;
+	uint32_t global_cell_id;
+	uint32_t serving_earfcn;
+	uint16_t serving_pci;
+	int n_intra, n_inter, n_inter_freqs;
+	uint32_t inter_earfcns[SDX_RF_MAX_INTER_FREQS];
+	struct sdx_rf_cell cells[SDX_RF_MAX_CELLS];
+	size_t n_cells;
+};
+
+struct sdx_rf_snapshot {
+	int64_t ts_ms;
+	struct sdx_rf_signal sig;
+	struct sdx_rf_band band;
+	struct sdx_rf_tx_rx lte_trx;
+	struct sdx_rf_tx_rx nr5g_trx;
+	struct sdx_rf_cells cells;
+};
+
+struct sdx_thermal_sensor {
+	char name[32];
+	int valid;
+	int temp_x10_c;
+};
+
+struct sdx_thermal_snapshot {
+	int64_t ts_ms;
+	struct sdx_thermal_sensor sensors[SDX_THERMAL_MAX_SENSORS];
+	size_t n_sensors, n_valid;
+	int max_temp_x10_c;
+	char hottest_name[32];
+};
+
+enum sdx_jam_level {
+	SDX_JAM_CALIBRATING = 0,
+	SDX_JAM_NORMAL,
+	SDX_JAM_ELEVATED,
+	SDX_JAM_INTERFERENCE,
+	SDX_JAM_SUSPECTED,
+};
+
+struct sdx_jam_detector {
+	unsigned int samples;
+	double ewma_div_db, ewma_div_var;
+	double ewma_snr_db, ewma_rsrq_db;
+	double ewma_imbal_db, ewma_neighbors;
+	double cusum_div;
+	uint16_t last_pci;
+	unsigned int pci_changes;
+};
+
+struct sdx_jam_report {
+	enum sdx_jam_level level;
+	int score;
+	double div_db, div_delta_db, div_zscore;
+	double snr_drop_db, rsrq_drop_db, mimo_imbal_db;
+	int rx_saturated, neighbor_drop;
+	char reason[128];
+};
+
+int sdx_rf_earfcn_to_band(uint32_t earfcn, int *band_out, int *dl_mhz_x10_out);
+void sdx_rf_decode_plmn(const uint8_t plmn[3], char out[12]);
+int sdx_rf_decode_signal(const uint8_t *tlv, size_t tlv_len, struct sdx_rf_signal *out);
+int sdx_rf_decode_band(const uint8_t *tlv, size_t tlv_len, struct sdx_rf_band *out);
+int sdx_rf_decode_tx_rx(const uint8_t *tlv, size_t tlv_len, struct sdx_rf_tx_rx *out);
+int sdx_rf_decode_cells(const uint8_t *tlv, size_t tlv_len, struct sdx_rf_cells *out);
+int sdx_ts_decode_sensor_list(const uint8_t *tlv, size_t tlv_len,
+			      char names[][32], size_t max);
+int sdx_ts_decode_temp_ind(const uint8_t *tlv, size_t tlv_len, int *temp_x10_c);
+
+void sdx_jam_init(struct sdx_jam_detector *d);
+void sdx_jam_update(struct sdx_jam_detector *d, const struct sdx_rf_snapshot *snap,
+		    struct sdx_jam_report *out);
+const char *sdx_jam_level_name(enum sdx_jam_level lvl);
+
+int sdx_rf_read(struct sdx_rf_snapshot *out, int timeout_ms);
+int sdx_thermal_read(struct sdx_thermal_snapshot *out, int timeout_ms);
+
+/* ---- Layer 3: Deep SDX55 Core Sound (APSS Node 2) & DMS probe ----------- */
+
+struct sdx_dms_info {
+	int ok;
+	char manufacturer[32];
+	char model[32];
+	char revision[96];
+	int op_mode;
+};
+
+struct sdx_csd_info {
+	int ok;
+	uint32_t node, port, version_raw;
+};
+
+int sdx_dms_query(struct sdx_dms_info *out, int timeout_ms);
+int sdx_csd_query(struct sdx_csd_info *out, int timeout_ms);
 #endif

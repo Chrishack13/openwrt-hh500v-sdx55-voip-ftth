@@ -20,6 +20,7 @@ static void set_defaults(struct sdx_config *c)
 	memset(c, 0, sizeof(*c));
 	c->enabled = 0;
 	c->reapply_on_reconnect = 1;
+	c->recover_on_cancel = 0;
 	c->apply_tries = 20;
 	c->apply_retry_ms = 500;
 	c->n_items = 0;
@@ -128,6 +129,8 @@ int sdx_config_parse(const char *uci_export, struct sdx_config *c)
 				parse_int(val, &c->enabled);
 			else if (!strcmp(option, "reapply_on_reconnect"))
 				parse_int(val, &c->reapply_on_reconnect);
+			else if (!strcmp(option, "recover_on_cancel"))
+				parse_int(val, &c->recover_on_cancel);
 			else if (!strcmp(option, "apply_tries"))
 				parse_int(val, &c->apply_tries);
 			else if (!strcmp(option, "apply_retry_ms"))

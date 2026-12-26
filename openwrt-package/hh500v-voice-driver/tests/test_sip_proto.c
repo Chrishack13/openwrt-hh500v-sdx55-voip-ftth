@@ -247,6 +247,56 @@ static void test_fuzz(void)
 	checks++;
 }
 
+static void test_slic_watch(void)
+{
+	struct sdx_slic_watch w = { 0 };
+
+	/* Unanswered incoming call: INVITE -> 100 -> CANCEL -> 200 -> 487. */
+	CHECK(sdx_slic_watch_feed(&w, "router -> modem INVITE") == SDX_SLIC_NONE);
+	CHECK(sdx_slic_watch_feed(&w, "modem -> router 100 (INVITE)") == SDX_SLIC_NONE);
+	CHECK(sdx_slic_watch_feed(&w, "router -> modem CANCEL") == SDX_SLIC_MARK_BUSY);
+	/* Duplicate CANCEL retransmit must not fire twice. */
+	CHECK(sdx_slic_watch_feed(&w, "router -> modem CANCEL") == SDX_SLIC_NONE);
+	CHECK(sdx_slic_watch_feed(&w, "modem -> router 200 (CANCEL)") == SDX_SLIC_NONE);
+	CHECK(sdx_slic_watch_feed(&w, "modem -> router 487 (INVITE)") == SDX_SLIC_START_RECOVER);
+	/* Duplicate 487 retransmit must not fire twice. */
+	CHECK(sdx_slic_watch_feed(&w, "modem -> router 487 (INVITE)") == SDX_SLIC_NONE);
+	memset(&w, 0, sizeof(w));
+
+	/* Answered incoming call: INVITE -> 200 -> BYE -> never recover. */
+	CHECK(sdx_slic_watch_feed(&w, "router -> modem INVITE") == SDX_SLIC_NONE);
+	CHECK(sdx_slic_watch_feed(&w, "modem -> router 200 (INVITE)") == SDX_SLIC_NONE);
+	CHECK(sdx_slic_watch_feed(&w, "router -> modem BYE") == SDX_SLIC_NONE);
+	CHECK(sdx_slic_watch_feed(&w, "modem -> router 200 (BYE)") == SDX_SLIC_NONE);
+
+	/* Glare: CANCEL crosses 200 OK -> abort busy, do not recover. */
+	CHECK(sdx_slic_watch_feed(&w, "router -> modem INVITE") == SDX_SLIC_NONE);
+	CHECK(sdx_slic_watch_feed(&w, "router -> modem CANCEL") == SDX_SLIC_MARK_BUSY);
+	CHECK(sdx_slic_watch_feed(&w, "modem -> router 200 (INVITE)") == SDX_SLIC_ABORT_BUSY);
+	CHECK(sdx_slic_watch_feed(&w, "modem -> router 487 (INVITE)") == SDX_SLIC_NONE);
+
+	/* Glare during 300ms post-487 settle: user lifts handset to dial out. */
+	CHECK(sdx_slic_watch_feed(&w, "router -> modem INVITE") == SDX_SLIC_NONE);
+	CHECK(sdx_slic_watch_feed(&w, "router -> modem CANCEL") == SDX_SLIC_MARK_BUSY);
+	CHECK(sdx_slic_watch_feed(&w, "modem -> router 487 (INVITE)") == SDX_SLIC_START_RECOVER);
+	CHECK(sdx_slic_watch_feed(&w, "modem -> router INVITE") == SDX_SLIC_ABORT_BUSY);
+
+	/* Outgoing call cancelled by handset -> never trigger incoming SLIC recovery. */
+	CHECK(sdx_slic_watch_feed(&w, "modem -> router INVITE") == SDX_SLIC_NONE);
+	CHECK(sdx_slic_watch_feed(&w, "modem -> router CANCEL") == SDX_SLIC_NONE);
+	CHECK(sdx_slic_watch_feed(&w, "router -> modem 487 (INVITE)") == SDX_SLIC_NONE);
+
+	/* Busy rejection (486) without CANCEL -> no recovery. */
+	CHECK(sdx_slic_watch_feed(&w, "router -> modem INVITE") == SDX_SLIC_NONE);
+	CHECK(sdx_slic_watch_feed(&w, "modem -> router 486 (INVITE)") == SDX_SLIC_NONE);
+	CHECK(sdx_slic_watch_feed(&w, "router -> modem CANCEL") == SDX_SLIC_NONE);
+
+	/* Periodic OPTIONS / REGISTER noise -> always NONE. */
+	CHECK(sdx_slic_watch_feed(&w, "router -> modem OPTIONS") == SDX_SLIC_NONE);
+	CHECK(sdx_slic_watch_feed(&w, "modem -> router 200 (OPTIONS)") == SDX_SLIC_NONE);
+	CHECK(sdx_slic_watch_feed(&w, "modem -> router REGISTER") == SDX_SLIC_NONE);
+}
+
 int main(void)
 {
 	test_messages();
@@ -256,6 +306,7 @@ int main(void)
 	test_small_buffer();
 	test_hex();
 	test_fuzz();
+	test_slic_watch();
 	printf("test_sip_proto: %d checks passed\n", checks);
 	return 0;
 }

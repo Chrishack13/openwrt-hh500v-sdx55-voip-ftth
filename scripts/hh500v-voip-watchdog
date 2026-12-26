@@ -1,5 +1,6 @@
 #!/bin/sh
-# Self-heals dropped hh500v_fxs or vodafone_trunk registration without racing boot or manual resets.
+# Self-heals dropped hh500v_fxs or vodafone_trunk registration without racing boot,
+# manual resets, or hh500v-sdx post-CANCEL SLIC recovery.
 LOCK=/tmp/myhome-voip-reset.lock
 [ -d "$LOCK" ] && exit 0
 up=$(cut -d. -f1 /proc/uptime 2>/dev/null || echo 0)
@@ -8,14 +9,22 @@ pidof asterisk >/dev/null 2>&1 || exit 0
 
 fxs_ok() { asterisk -rx "pjsip show contacts" 2>/dev/null | grep -E "hh500v_fxs/.*(Avail|NonQual)" >/dev/null; }
 vdf_ok() { asterisk -rx "pjsip show registrations" 2>/dev/null | grep -q "Registered"; }
+slic_recovering() {
+  local until now
+  until=$(asterisk -rx "database get slic recovering" 2>/dev/null | sed -n 's/.*Value: *\([0-9][0-9]*\).*/\1/p')
+  [ -n "$until" ] || return 1
+  now=$(date +%s)
+  [ "$now" -lt "$until" ]
+}
 
 if fxs_ok && vdf_ok; then
   exit 0
 fi
 
-# Double-check after 10s so normal brief re-registration is never interrupted
-sleep 10
+# Double-check after 12s so normal brief re-registration or post-CANCEL recovery is never interrupted
+sleep 12
 [ -d "$LOCK" ] && exit 0
+slic_recovering && exit 0
 if fxs_ok && vdf_ok; then
   exit 0
 fi
@@ -35,9 +44,12 @@ if ! fxs_ok; then
   /usr/sbin/hh500v-voip-ctl init >/dev/null 2>&1
   if [ -x /usr/bin/hh500v-sdx ]; then
     /usr/bin/hh500v-sdx at set ZVOICETYPE 0,0 >/dev/null 2>&1 || true
-    sleep 2
+    for i in 1 2 3 4 5 6; do
+      sleep 1
+      /usr/bin/hh500v-sdx at get ZVOICETYPE 2>/dev/null | grep -q "0,0" && break
+    done
     /usr/bin/hh500v-sdx at set ZVOICETYPE 0,1 >/dev/null 2>&1 || true
-    sleep 4
+    sleep 5
     asterisk -rx "pjsip qualify hh500v_fxs" >/dev/null 2>&1 || true
   fi
 fi

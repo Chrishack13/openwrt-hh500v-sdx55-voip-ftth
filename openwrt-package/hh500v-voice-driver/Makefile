@@ -27,8 +27,9 @@ endef
 # below are compiled: hh500v_voipd.c and tests/ are deliberately excluded.
 HH500V_SRCS:= \
 	apply.c config.c config_proto.c daemon.c main.c monitor.c \
-	sdx_at.c sdx_at_proto.c sdx_qmi.c sdx_qmi_proto.c sdx_qrtr.c \
-	sdx_sip.c sdx_sip_proto.c
+	sdx_at.c sdx_at_proto.c sdx_cli_ext.c sdx_mhi.c sdx_mhi_proto.c \
+	sdx_qmi.c sdx_qmi_proto.c sdx_qrtr.c sdx_qrtr_qmi.c sdx_qrtr_qmi_proto.c \
+	sdx_rf.c sdx_rf_proto.c sdx_sip.c sdx_sip_proto.c
 
 HH500V_CFLAGS:=-O2 -std=c11 -D_GNU_SOURCE -Wall -Wextra
 
@@ -40,7 +41,7 @@ endef
 define Build/Compile
 	$(TARGET_CC) $(TARGET_CFLAGS) $(HH500V_CFLAGS) $(TARGET_LDFLAGS) \
 		-o $(PKG_BUILD_DIR)/hh500v-sdx \
-		$(addprefix $(PKG_BUILD_DIR)/src/,$(HH500V_SRCS))
+		$(addprefix $(PKG_BUILD_DIR)/src/,$(HH500V_SRCS)) -lm
 endef
 
 define Package/hh500v-voice-driver/install

@@ -18,6 +18,11 @@
 
 /* Defined in monitor.c. */
 void sdx_json_string(FILE *f, const char *s);
+int sdx_cmd_hw(int json);
+int sdx_cmd_probe(int json);
+int sdx_cmd_rf(int json);
+int sdx_cmd_rf_watch(int json, const char *sec_str);
+int sdx_cmd_thermal(int json);
 
 #define PROG			"hh500v-sdx"
 #define EXIT_USAGE		2
@@ -49,6 +54,11 @@ static void usage(FILE *f)
 	      "  at set NAME VALUES  ZVOICETYPE ZCIDMODE ZSIPSRV ZSIPACC ZSIPRULE\n"
 	      "  apply               apply the saved UCI settings once, then exit\n"
 	      "  daemon              apply on boot and re-apply when the modem returns\n"
+	      "  hw                  PCIe BAR0 MMIO, MHI rings, channels & power states\n"
+	      "  probe               raw AF_QIPCRTR scan of Node 2 (APSS) & Node 3 (MPSS)\n"
+	      "  rf                  passive 4G/5G RF, MIMO RX chains & neighbor cells\n"
+	      "  rf-watch [seconds]  live RF stream + passive jamming detector (0=forever)\n"
+	      "  thermal             live temperatures of SDX55 internal silicon sensors\n"
 	      "  help\n"
 	      "options: --json (monitor: one object per line)\n"
 	      "         --qmi DEV (/dev/wwan0qmi0)  --at DEV (/dev/ttyUSB1)\n"
@@ -494,6 +504,7 @@ static int cmd_daemon(const struct options *o)
 {
 	struct sdx_daemon_opts d = {
 		.qmi_dev = NULL, .at_dev = o->at_dev,
+		.sip_if = o->sip_if,
 		.watch_reconnect = 1, .oneshot = 0,
 	};
 	int rc = sdx_daemon_run(&d);
@@ -523,6 +534,16 @@ static int run(const struct options *o, int argc, char **argv)
 		return cmd_apply(o);
 	if (argc == 1 && !strcmp(cmd, "daemon"))
 		return cmd_daemon(o);
+	if (argc == 1 && !strcmp(cmd, "hw"))
+		return sdx_cmd_hw(o->json);
+	if (argc == 1 && !strcmp(cmd, "probe"))
+		return sdx_cmd_probe(o->json);
+	if (argc == 1 && !strcmp(cmd, "rf"))
+		return sdx_cmd_rf(o->json);
+	if ((argc == 1 || argc == 2) && !strcmp(cmd, "rf-watch"))
+		return sdx_cmd_rf_watch(o->json, argc == 2 ? argv[1] : NULL);
+	if (argc == 1 && !strcmp(cmd, "thermal"))
+		return sdx_cmd_thermal(o->json);
 	if (argc == 3 && !strcmp(cmd, "at") && !strcmp(argv[1], "get"))
 		return cmd_at_get(o, argv[2]);
 	if (argc == 4 && !strcmp(cmd, "at") && !strcmp(argv[1], "set"))

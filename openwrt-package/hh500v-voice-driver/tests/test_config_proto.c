@@ -33,6 +33,7 @@ int main(void)
 	CHECK(sdx_config_parse("", &c) == 0);
 	CHECK(c.enabled == 0);
 	CHECK(c.reapply_on_reconnect == 1);
+	CHECK(c.recover_on_cancel == 0);
 	CHECK(c.apply_tries == 20);
 	CHECK(c.apply_retry_ms == 500);
 	CHECK(c.n_items == 0);
@@ -46,6 +47,7 @@ int main(void)
 			"hh500v_voice.main=hh500v_voice\n"
 			"hh500v_voice.main.enabled='1'\n"
 			"hh500v_voice.main.reapply_on_reconnect='0'\n"
+			"hh500v_voice.main.recover_on_cancel='1'\n"
 			"hh500v_voice.main.apply_tries='5'\n"
 			"hh500v_voice.main.apply_retry_ms='250'\n"
 			"hh500v_voice.@setting[0]=setting\n"
@@ -58,6 +60,7 @@ int main(void)
 		CHECK(sdx_config_parse(in, &c) == 0);
 		CHECK(c.enabled == 1);
 		CHECK(c.reapply_on_reconnect == 0);
+		CHECK(c.recover_on_cancel == 1);
 		CHECK(c.apply_tries == 5);
 		CHECK(c.apply_retry_ms == 250);
 		CHECK(c.n_items == 2);
@@ -123,6 +126,16 @@ int main(void)
 		CHECK(sdx_config_parse(line, &c) == 0);
 		CHECK(find(&c, "ZVOICETYPE", &v) >= 0);
 		CHECK(strlen(v) < sizeof(c.items[0].value));
+	}
+
+	/* recover_on_cancel explicitly disabled parses '0' -> 0. */
+	{
+		const char *in =
+			"hh500v_voice.main=hh500v_voice\n"
+			"hh500v_voice.main.recover_on_cancel='0'\n";
+
+		CHECK(sdx_config_parse(in, &c) == 0);
+		CHECK(c.recover_on_cancel == 0);
 	}
 
 	printf("test_config_proto: %d checks passed\n", checks);

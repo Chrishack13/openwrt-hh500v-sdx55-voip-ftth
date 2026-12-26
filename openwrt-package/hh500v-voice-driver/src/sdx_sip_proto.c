@@ -199,3 +199,53 @@ void sdx_hex_masked(const uint8_t *in, size_t len, char *out, size_t out_sz)
 end:
 	out[pos] = '\0';
 }
+
+enum sdx_slic_action sdx_slic_watch_feed(struct sdx_slic_watch *w,
+					 const char *sip_line)
+{
+	int was_busy;
+
+	if (!w || !sip_line)
+		return SDX_SLIC_NONE;
+
+	if (!strcmp(sip_line, "router -> modem INVITE")) {
+		if (!w->cancel_seen && !w->recover_pending)
+			w->incoming_ringing = 1;
+		return SDX_SLIC_NONE;
+	}
+	if (!strcmp(sip_line, "router -> modem CANCEL")) {
+		if (w->incoming_ringing && !w->cancel_seen && !w->recover_pending) {
+			w->cancel_seen = 1;
+			return SDX_SLIC_MARK_BUSY;
+		}
+		return SDX_SLIC_NONE;
+	}
+	if (!strcmp(sip_line, "modem -> router 487 (INVITE)")) {
+		if (w->incoming_ringing || w->cancel_seen) {
+			w->incoming_ringing = 0;
+			w->cancel_seen = 0;
+			w->recover_pending = 1;
+			return SDX_SLIC_START_RECOVER;
+		}
+		return SDX_SLIC_NONE;
+	}
+	if (!strcmp(sip_line, "modem -> router 200 (INVITE)") ||
+	    !strcmp(sip_line, "modem -> router INVITE")) {
+		was_busy = w->cancel_seen || w->recover_pending;
+		w->incoming_ringing = 0;
+		w->cancel_seen = 0;
+		w->recover_pending = 0;
+		return was_busy ? SDX_SLIC_ABORT_BUSY : SDX_SLIC_NONE;
+	}
+	/* Non-487 final failure from modem on INVITE (e.g. 486 Busy, 480, 603). */
+	if (!strncmp(sip_line, "modem -> router ", 16) &&
+	    sip_line[16] >= '4' && sip_line[16] <= '6' &&
+	    strstr(sip_line, "(INVITE)")) {
+		was_busy = w->cancel_seen || w->recover_pending;
+		w->incoming_ringing = 0;
+		w->cancel_seen = 0;
+		w->recover_pending = 0;
+		return was_busy ? SDX_SLIC_ABORT_BUSY : SDX_SLIC_NONE;
+	}
+	return SDX_SLIC_NONE;
+}

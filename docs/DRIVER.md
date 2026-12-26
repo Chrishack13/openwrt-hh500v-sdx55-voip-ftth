@@ -34,6 +34,7 @@ config hh500v_voice 'main'
 | `reapply_on_reconnect` | `1` to re-apply the settings whenever the modem's voice service returns (e.g. after a modem reset). |
 | `apply_tries`          | How many times to attempt applying a setting before giving up.          |
 | `apply_retry_ms`       | Delay in milliseconds between attempts.                                 |
+| `recover_on_cancel`    | Optional experimental `0`/`1` toggle (default `0` = OFF). Keep `0` for normal operation. |
 
 ### Repeated `setting` sections
 
@@ -76,6 +77,11 @@ usage: hh500v-sdx [options] command
   at set NAME VALUES  ZVOICETYPE ZCIDMODE ZSIPSRV ZSIPACC ZSIPRULE
   apply               apply the saved UCI settings once, then exit
   daemon              apply on boot and re-apply when the modem returns
+  hw                  PCIe BAR0 MMIO, MHI rings, channels & power states
+  probe               raw AF_QIPCRTR scan of Node 2 (APSS) & Node 3 (MPSS)
+  rf                  passive 4G/5G RF, MIMO RX chains & neighbor cells
+  rf-watch [seconds]  live RF stream + passive jamming detector (0=forever)
+  thermal             live temperatures of SDX55 internal silicon sensors
   help
 ```
 
@@ -89,6 +95,11 @@ usage: hh500v-sdx [options] command
 | `at set NAME VALUES` | Writes an allow-listed AT setting (`ZVOICETYPE`, `ZCIDMODE`, `ZSIPSRV`, `ZSIPACC`, `ZSIPRULE`). |
 | `apply`            | Applies the saved UCI settings once, then exits.                             |
 | `daemon`           | Runs persistently: applies on boot and re-applies when the modem returns.    |
+| `hw`               | Inspects PCIe `0000:01:00.0` BAR0/BAR2 MMIO, MHI v1.0 registers, DMA channels, event rings, and M0/M2/M3 counters. |
+| `probe`            | Probes Node 2 APSS (`QMI_CSD` `0x0020`) and Node 3 MPSS QMI services directly over raw `AF_QIPCRTR`. |
+| `rf`               | Strictly passive (receiver-only) LTE/5G RF telemetry: RSSI/RSRP/RSRQ/SINR, per-antenna `RX0`–`RX3` MIMO chains, and neighbor cells (works with no SIM). |
+| `rf-watch [s]`     | 1 Hz passive RF stream + EWMA/Z-Score/CUSUM passive jamming/interference detector (supports `--json` NDJSON). |
+| `thermal`          | Reads all 29 internal SDX55 silicon/PA/XO thermal sensors via `QMI_TS` (`svc 23`). |
 | `help`             | Prints usage.                                                                |
 
 ### Options
@@ -129,7 +140,7 @@ companion package `luci-app-hh500v-voice`.
 
 For the details of what the HH500V modem does and does not expose — in
 particular, that the **dial tone on off-hook is not controllable** — see
-[`FXS_FINDINGS.md`](FXS_FINDINGS.md).
+[`FXS_FINDINGS.md`](FXS_FINDINGS.md), [`ARCHITECTURE_BAREMETAL.md`](ARCHITECTURE_BAREMETAL.md), and [`RING_BUG_INVESTIGATION.md`](RING_BUG_INVESTIGATION.md).
 
 ## Persistence
 
@@ -163,4 +174,4 @@ firmware — η μονιμότητα βρίσκεται στο UCI (overlay το
 ενεργοποιείτε με `/etc/init.d/hh500v-voice enable && start`. Η ρύθμιση γίνεται
 μέσω UCI ή της σελίδας LuCI (`luci-app-hh500v-voice`). Για το τι εκθέτει το
 modem (ιδίως ότι ο τόνος κλήσης στο σήκωμα του ακουστικού δεν ελέγχεται) δείτε
-το [`FXS_FINDINGS.md`](FXS_FINDINGS.md).
+το [`FXS_FINDINGS.md`](FXS_FINDINGS.md), [`ARCHITECTURE_BAREMETAL.md`](ARCHITECTURE_BAREMETAL.md), and [`RING_BUG_INVESTIGATION.md`](RING_BUG_INVESTIGATION.md).
