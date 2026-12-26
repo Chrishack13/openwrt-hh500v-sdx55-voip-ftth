@@ -64,9 +64,9 @@ int sdx_cmd_hw(int json)
 		return EXIT_FAILURE;
 	}
 	if (json) {
-		printf("{\"pci\":{\"vendor\":\"0x%04x\",\"device\":\"0x%04x\","
+		printf("{\"source\":\"%s\",\"pci\":{\"vendor\":\"0x%04x\",\"device\":\"0x%04x\","
 		       "\"subvendor\":\"0x%04x\",\"subdevice\":\"0x%04x\","
-		       "\"link_speed\":", hw.vendor, hw.device, hw.subvendor, hw.subdevice);
+		       "\"link_speed\":", hw.via_kmod ? "kernel-kmod" : "sysfs-debugfs", hw.vendor, hw.device, hw.subvendor, hw.subdevice);
 		sdx_json_string(stdout, hw.link_speed);
 		printf(",\"link_width\":");
 		sdx_json_string(stdout, hw.link_width);

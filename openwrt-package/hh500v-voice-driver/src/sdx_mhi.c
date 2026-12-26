@@ -13,7 +13,9 @@
 #include <string.h>
 #include <unistd.h>
 
+#include <sys/ioctl.h>
 #include "sdx.h"
+#include "hh500v_sdx_uapi.h"
 
 static int read_file_str(const char *path, char *buf, size_t buf_sz)
 {
@@ -159,17 +161,50 @@ int sdx_mhi_read_hw(const char *pci_addr, const char *mhi_name, struct sdx_mhi_h
 	if (read_file_str(path, buf, sizeof(buf)) > 0)
 		hw->n_events = (size_t)sdx_mhi_parse_events(buf, hw->events, SDX_MHI_MAX_EVENTS);
 
+	/* Prefer kernel companion driver /dev/hh500v_sdx for direct BAR0 MMIO */
+	{
+		int kfd = open(HH500V_DEV_PATH, O_RDONLY | O_CLOEXEC);
+
+		if (kfd >= 0) {
+			struct hh500v_k_hw khw;
+
+			memset(&khw, 0, sizeof(khw));
+			if (ioctl(kfd, HH500V_IOC_GET_HW, &khw) == 0 &&
+			    khw.uapi_version == HH500V_UAPI_VERSION && khw.regs_valid) {
+				hw->via_kmod = 1;
+				hw->regs_valid = 1;
+				hw->mhi_reglen = khw.mhi_reglen;
+				hw->mhi_ver = khw.mhi_ver;
+				hw->mhi_cfg = khw.mhi_cfg;
+				hw->mhi_ctrl = khw.mhi_ctrl;
+				hw->mhi_status = khw.mhi_status;
+				hw->bhi_execenv = khw.bhi_execenv;
+				hw->bhi_status = khw.bhi_status;
+				hw->max_channels = khw.max_channels;
+				hw->num_event_rings = khw.num_event_rings;
+				hw->num_hw_event_rings = khw.num_hw_event_rings;
+				hw->swip_rx_pkts = khw.swip_rx_packets;
+				hw->swip_tx_pkts = khw.swip_tx_packets;
+				hw->swip_rx_bytes = khw.swip_rx_bytes;
+				hw->swip_tx_bytes = khw.swip_tx_bytes;
+			}
+			close(kfd);
+		}
+	}
+
 	/* Read live BAR0 MMIO regdump & OEM PK hash. If MHI is in M3/D3hot, gently wake
 	 * with a 1-packet read-only QMI DMS query so BAR0 reads succeed without I/O error. */
-	snprintf(path, sizeof(path), "%s/regdump", dbg_dir);
-	if (read_file_str(path, buf, sizeof(buf)) <= 0) {
-		struct sdx_dms_info dms;
+	if (!hw->regs_valid) {
+		snprintf(path, sizeof(path), "%s/regdump", dbg_dir);
+		if (read_file_str(path, buf, sizeof(buf)) <= 0) {
+			struct sdx_dms_info dms;
 
-		sdx_dms_query(&dms, 400);
-		if (read_file_str(path, buf, sizeof(buf)) > 0)
+			sdx_dms_query(&dms, 400);
+			if (read_file_str(path, buf, sizeof(buf)) > 0)
+				sdx_mhi_parse_regdump(buf, hw);
+		} else {
 			sdx_mhi_parse_regdump(buf, hw);
-	} else {
-		sdx_mhi_parse_regdump(buf, hw);
+		}
 	}
 
 	snprintf(path, sizeof(path), "%s/oem_pk_hash", mhi_dir);

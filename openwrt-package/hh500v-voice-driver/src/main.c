@@ -59,6 +59,8 @@ static void usage(FILE *f)
 	      "  rf                  passive 4G/5G RF, MIMO RX chains & neighbor cells\n"
 	      "  rf-watch [seconds]  live RF stream + passive jamming detector (0=forever)\n"
 	      "  thermal             live temperatures of SDX55 internal silicon sensors\n"
+	      "  pm [status|m0|auto] PCIe M0/D0 low-latency lock vs M3 autosuspend\n"
+	      "  board               complete IPQ8072A + SDX55 motherboard hardware snapshot\n"
 	      "  help\n"
 	      "options: --json (monitor: one object per line)\n"
 	      "         --qmi DEV (/dev/wwan0qmi0)  --at DEV (/dev/ttyUSB1)\n"
@@ -544,6 +546,10 @@ static int run(const struct options *o, int argc, char **argv)
 		return sdx_cmd_rf_watch(o->json, argc == 2 ? argv[1] : NULL);
 	if (argc == 1 && !strcmp(cmd, "thermal"))
 		return sdx_cmd_thermal(o->json);
+	if ((argc == 1 || argc == 2) && !strcmp(cmd, "pm"))
+		return sdx_cmd_pm(o->json, argc == 2 ? argv[1] : NULL);
+	if (argc == 1 && !strcmp(cmd, "board"))
+		return sdx_cmd_board(o->json);
 	if (argc == 3 && !strcmp(cmd, "at") && !strcmp(argv[1], "get"))
 		return cmd_at_get(o, argv[2]);
 	if (argc == 4 && !strcmp(cmd, "at") && !strcmp(argv[1], "set"))

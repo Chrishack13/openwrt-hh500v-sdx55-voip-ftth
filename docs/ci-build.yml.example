@@ -1,0 +1,28 @@
+name: CI — Bare-Metal Driver Tests & Kernel Module Verification
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit-and-fuzz-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run all 7 C11 unit & fuzz suites (-Wall -Wextra -Werror)
+        run: |
+          set -euo pipefail
+          DRV=openwrt-package/hh500v-voice-driver
+          CFLAGS="-O2 -std=c11 -Wall -Wextra -Werror -I$DRV/src"
+          gcc $CFLAGS $DRV/tests/test_sip_proto.c $DRV/src/sdx_sip_proto.c -o /tmp/t_sip && /tmp/t_sip
+          gcc $CFLAGS $DRV/tests/test_at_proto.c $DRV/src/sdx_at_proto.c -o /tmp/t_at && /tmp/t_at
+          gcc $CFLAGS $DRV/tests/test_qmi_proto.c $DRV/src/sdx_qmi_proto.c -o /tmp/t_qmi && /tmp/t_qmi
+          gcc $CFLAGS $DRV/tests/test_config_proto.c $DRV/src/config_proto.c -o /tmp/t_cfg && /tmp/t_cfg
+          gcc $CFLAGS $DRV/tests/test_mhi_proto.c $DRV/src/sdx_mhi_proto.c $DRV/src/sdx_qrtr_qmi_proto.c $DRV/src/sdx_qmi_proto.c -lm -o /tmp/t_mhi && /tmp/t_mhi
+          gcc $CFLAGS $DRV/tests/test_rf_proto.c $DRV/src/sdx_rf_proto.c $DRV/src/sdx_qrtr_qmi_proto.c $DRV/src/sdx_qmi_proto.c -lm -o /tmp/t_rf && /tmp/t_rf
+          gcc -O2 -std=c11 -Wall -Wextra -Werror openwrt-package/kmod-hh500v-sdx/tests/test_kmod_logic.c -o /tmp/t_kmod && /tmp/t_kmod
+      - name: Compile-check Linux kernel module (kmod-hh500v-sdx) against host kernel headers
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq linux-headers-$(uname -r)
+          make -C /lib/modules/$(uname -r)/build M=$PWD/openwrt-package/kmod-hh500v-sdx/src modules
+          modinfo openwrt-package/kmod-hh500v-sdx/src/hh500v_sdx.ko

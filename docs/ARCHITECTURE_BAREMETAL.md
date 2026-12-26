@@ -50,7 +50,7 @@ Therefore, **full bare-metal host ownership** is achieved cleanly and safely fro
 | `BHI_EXECENV` | `0x2` (`MISSION MODE`) |
 | Active MHI Channels | `DIAG` (4/5), `MBIM` (12/13), `QMI` (14/15), `IPCR` (20/21), `IP_SW0` (46/47), `IP_HW0` (100/101) |
 
-Note on Power Management: When idle, `mhi_pci_generic` transitions the SDX55 into PCIe `D3hot` / MHI `M3` (producing `~45–50 ms` wakeup latency on the first packet vs `~4 ms` while in `M0`). `sdx_mhi_read_hw()` uses a single read-only QRTR DMS packet to wake `M3 → M0` cleanly before reading BAR0 `regdump` and `oem_pk_hash`.
+Note on Power Management (**Live Measured Benchmark**): By default `/sys/bus/pci/devices/0000:01:00.0/power/control=auto` (`autosuspend_delay_ms=2000`) drops SDX55 into PCIe `D3hot` / MHI `M3` after 2s idle. Measured live ICMP RTT to `192.168.3.50` after 3s idle: **`45.818 ms`** first packet (`16.596 ms` avg) in `auto` vs **`2.053 ms`** first packet (**`1.917 ms` avg**, **22.3× first-packet latency reduction**) when pinned in `M0/D0` via `hh500v-sdx pm m0` or the companion kernel module `kmod-hh500v-sdx` (`/dev/hh500v_sdx`).
 
 ---
 
@@ -67,7 +67,7 @@ Offset  Size  Field
 7..     N     TLVs    (each: type[1] | len[2 LE] | value[len])
 ```
 
-This eliminates `libqmi`, `libqrtr`, GLib, and `ModemManager`, cutting binary footprint to `151,904 bytes` static musl and enabling direct <1 ms RPCs to **both** SDX55 cores:
+This eliminates `libqmi`, `libqrtr`, GLib, and `ModemManager`, cutting binary footprint to `159,096 bytes` static musl and enabling direct <1 ms RPCs to **both** SDX55 cores:
 - **Node 2 (SDX55 APSS Linux):** `QMI_CSD` (`service 20`, port `16633` — Core Sound Driver `v2.0`, responds `err=0` to `0x0020`), `service 49` (IPA), `service 53`, `service 1024`, `service 5001`.
 - **Node 2 APSS Safeguard (Live-Verified):** Generic `0x001E` (`GET_SUPPORTED_MSGS`) probes must **not** be sent to arbitrary Node 2 APSS private ports (`svc 49`, `53`, `1024`, `5001`), as non-standard replies trigger `qcom_mhi_qrtr: invalid ipcrouter packet`. `hh500v-sdx probe` therefore queries Node 2 **exclusively** via the documented read-only `QMI_CSD` `0x0020` version RPC and lists all other Node 2 services passively from the QRTR Name Service table.
 - **Node 3 (SDX55 MPSS Hexagon DSP):** `DMS (2)`, `NAS (3)`, `Voice (9, 52 msgs)`, `GNSS (16, 141 msgs)`, `SAR (17)`, `EFS (21)`, `Thermal Sensors (23, 29 sensors)`, `Thermal Mitigation (24)`, `Coex (34, 28 msgs)`, `PDC (36, 19 msgs)`, `IMS QMI Priv (77)`.
@@ -124,5 +124,6 @@ All pure protocol parsers and statistical detectors compile cleanly under strict
 | `test_config_proto` | UCI `hh500v_voice` parser (`recover_on_cancel` default `0`) | **31 checks passed** |
 | `test_mhi_proto` | PCIe/MHI BAR0 bitfields + debugfs + 7-byte QRTR QMI codec | **49 checks passed** |
 | `test_rf_proto` | Live-captured `NAS`/`TS` TLVs, 3GPP EARFCN/PLMN, jamming scenarios + 20,000-iteration TLV fuzzing | **61 checks passed** |
+| `test_kmod_logic` | `kmod-hh500v-sdx` ioctl ABI alignment, BAR0/LNKSTA decode, PM refcount balance & GPIO magic guard | **20 checks passed** |
 
-**Target Binary:** `aarch64-linux-musl` static ELF (`151,904 bytes`, musl `libc`/`libm` only, zero `libqmi`/`libqrtr`/`GLib`).
+**Target Binary:** `aarch64-linux-musl` static ELF (`159,096 bytes`, musl `libc`/`libm` only, zero `libqmi`/`libqrtr`/`GLib`).

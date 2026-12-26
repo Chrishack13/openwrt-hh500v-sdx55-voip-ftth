@@ -291,6 +291,8 @@ struct sdx_mhi_hw {
 	uint32_t bhi_execenv, bhi_status;
 	uint32_t oem_pk_hash[16];
 	int has_oem_pk_hash;
+	int via_kmod;
+	uint64_t swip_rx_pkts, swip_tx_pkts, swip_rx_bytes, swip_tx_bytes;
 
 	unsigned int max_channels, num_event_rings, num_hw_event_rings;
 
@@ -480,4 +482,56 @@ struct sdx_csd_info {
 
 int sdx_dms_query(struct sdx_dms_info *out, int timeout_ms);
 int sdx_csd_query(struct sdx_csd_info *out, int timeout_ms);
+
+/* ---- Layer 0b: PCIe PM M0-Lock & IPQ8072A Board Telemetry (sdx_board.c) -- */
+
+#define SDX_BOARD_MAX_THERM	16
+#define SDX_BOARD_MAX_LEDS	16
+
+struct sdx_pm_info {
+	int via_kmod;
+	int m0_locked;
+	int runtime_active;
+	int autosuspend_ms;
+	char control[16];
+	char runtime_status[24];
+	uint64_t m0_count, m2_count, m3_count;
+};
+
+struct sdx_board_led {
+	char name[32];
+	int brightness, max_brightness;
+	char trigger[32];
+};
+
+struct sdx_board_gpio {
+	int num;
+	char label[24];
+	char dir[8];
+	char level[8];
+	int valid;
+};
+
+struct sdx_board_snapshot {
+	int64_t ts_ms;
+	char model[64];
+	char kernel[64];
+	int cpu_cur_khz, cpu_min_khz, cpu_max_khz;
+	char cpu_gov[24];
+	int wan_speed_mbps, wan_carrier;
+	int lan_speed_mbps, lan_carrier;
+	struct sdx_pm_info pm;
+	struct sdx_thermal_sensor therm[SDX_BOARD_MAX_THERM];
+	size_t n_therm;
+	int max_therm_x10_c;
+	struct sdx_board_led leds[SDX_BOARD_MAX_LEDS];
+	size_t n_leds;
+	struct sdx_board_gpio modem_gpios[3];
+};
+
+int sdx_pm_read(struct sdx_pm_info *out);
+int sdx_pm_set(int lock_m0, struct sdx_pm_info *out);
+int sdx_board_read(struct sdx_board_snapshot *out);
+int sdx_cmd_pm(int json, const char *mode);
+int sdx_cmd_board(int json);
 #endif

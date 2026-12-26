@@ -263,6 +263,7 @@ All services verified running concurrently with **46.5 MB free flash** and **571
 ├── LICENSE                                       # GPL-2.0-or-later
 ├── docs/
 │   ├── ARCHITECTURE_BAREMETAL.md                 # Bare-metal Layers 0-3 SDX55 driver & passive jamming detector
+│   ├── BOARD_HARDWARE_MAP.md                     # Complete IPQ8072A + SDX55 motherboard map (GPIOs, IOMEM, NAND, 41 thermals)
 │   ├── DRIVER.md                                 # hh500v-sdx userspace driver & CLI reference
 │   ├── FXS_FINDINGS.md                           # SDX55 FXS SLIC hardware capabilities & limits
 │   ├── RING_BUG_INVESTIGATION.md                 # Forensic audit of Osio OSW-4710B 2nd-call ring behavior
@@ -285,13 +286,15 @@ All services verified running concurrently with **46.5 MB free flash** and **571
 │   ├── asterisk/                                 # Production Asterisk 23.2.2 PJSIP + dialplan configs
 │   └── openwrt/                                  # Sanitized UCI templates & full-stack installer
 └── openwrt-package/
-    └── hh500v-voice-driver/                      # Standalone OpenWrt SDK package (Makefile + C daemon)
+    ├── hh500v-voice-driver/                      # Standalone OpenWrt C11 userspace bare-metal driver v2.1
+    └── kmod-hh500v-sdx/                          # Linux 6.18 IPQ8072A companion kernel module (/dev/hh500v_sdx)
 ```
 
 ---
 
 ## 10. Deep-Dive Technical Docs
 
+- **[Complete Motherboard Hardware Map (IPQ8072A + SDX55)](docs/BOARD_HARDWARE_MAP.md)** — Live-verified physical memory map, 98 GPIOs across 3 controllers (`TLMM`, `SPMI PMIC`, `AW9523B` LEDs), 17 PMIC voltage rails, 23 NAND MTD partitions, MDIO PHYs (`QCA8081` 2.5G / `QCA8075` 1G), IRQ distribution, and 41 thermal sensors.
 - **[Bare-Metal SDX55 Host Driver Architecture (Layers 0–3)](docs/ARCHITECTURE_BAREMETAL.md)** — Zero-dependency static C11 (`~152 KB`) driver inspecting PCIe Gen3 BAR0/MHI v1.0 rings, raw 7-byte QMI-over-`AF_QIPCRTR` (Node 2 APSS `QMI_CSD v2.0` + Node 3 MPSS), passive 4G/5G RF + MIMO RX chains + 29-sensor silicon thermal telemetry (works with no SIM), and real-time EWMA/Z-Score/CUSUM passive jamming detection (`hh500v-sdx hw|probe|rf|rf-watch|thermal`).
 - **[`hh500v-sdx` Driver & CLI Reference](docs/DRIVER.md)** — UCI configuration, CLI options (`--json`), and OpenWrt SDK packaging.
 - **[2nd-Call Ring Investigation (`Osio OSW-4710B`)](docs/RING_BUG_INVESTIGATION.md)** — Forensic analysis of missed-call LCD/ring state and non-intrusive diagnostic workflow (`hh500v-voip-diag`).

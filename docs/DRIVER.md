@@ -82,6 +82,8 @@ usage: hh500v-sdx [options] command
   rf                  passive 4G/5G RF, MIMO RX chains & neighbor cells
   rf-watch [seconds]  live RF stream + passive jamming detector (0=forever)
   thermal             live temperatures of SDX55 internal silicon sensors
+  pm [status|m0|auto] PCIe M0/D0 low-latency lock vs M3 autosuspend
+  board               complete IPQ8072A + SDX55 motherboard hardware snapshot
   help
 ```
 
@@ -100,6 +102,8 @@ usage: hh500v-sdx [options] command
 | `rf`               | Strictly passive (receiver-only) LTE/5G RF telemetry: RSSI/RSRP/RSRQ/SINR, per-antenna `RX0`–`RX3` MIMO chains, and neighbor cells (works with no SIM). |
 | `rf-watch [s]`     | 1 Hz passive RF stream + EWMA/Z-Score/CUSUM passive jamming/interference detector (supports `--json` NDJSON). |
 | `thermal`          | Reads all 29 internal SDX55 silicon/PA/XO thermal sensors via `QMI_TS` (`svc 23`). |
+| `pm [status\|m0\|auto]` | Reads or pins PCIe `0000:01:00.0` in `M0/D0` (`~1.9 ms` RTT) vs `auto` M3 sleep (`~45.8 ms` wakeup). Uses `/dev/hh500v_sdx` ioctl when `kmod-hh500v-sdx` is loaded, or sysfs fallback. |
+| `board`            | Single-shot IPQ8072A + SDX55 motherboard inventory (CPU freq, 12 SoC thermals, WAN/LAN PHY speeds, 9 AW9523B LEDs, modem GPIOs 29/30/37, PCIe PM). |
 | `help`             | Prints usage.                                                                |
 
 ### Options
